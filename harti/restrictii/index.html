@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Restricțiile de viteză CFR</title>
 <meta name="claude:search" content="Hartă interactivă a restricțiilor de viteză de pe rețeaua CFR, din buletinele B.A.R.: fiecare restricție ca punct colorat după viteză, categorie, timp pierdut sau regională, cu filtre și sinteza pe regionale.">
-<link rel="stylesheet" href="../../vendor/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* VOICE: sobru, de birou de grafică feroviar; IDEA: schema rețelei din biroul de mișcare, colorată după un indicator;
    PICTURE: harta întreagă, ecran complet; COLOUR: verde închis de cale ferată + semnal galben-verde, roșu pentru probleme;
@@ -44,7 +45,7 @@ button,select,input{font:inherit;color:inherit}
 .lbl::before{display:none}
 </style>
 <header class="top" id="top">
-  <h1><a href="../" style="color:#e6f5c8;text-decoration:none;font-size:13px;font-weight:600;display:block">← Toate hărțile</a>Restricțiile de viteză CFR<small>Buletinele B.A.R., decada 21–30 noiembrie 2026 · 2 319 restricții distincte · © 2026 Iosif Szentes</small></h1>
+  <h1>Restricțiile de viteză CFR<small>Buletinele B.A.R., decada 21–30 noiembrie 2026 · 2 319 restricții distincte · © 2026 Iosif Szentes</small></h1>
   <div class="ctl">
     <select id="lay" aria-label="Indicatorul afișat"></select>
     <select id="var" aria-label="Sensul" hidden></select>
@@ -99,9 +100,9 @@ h4{font:700 14px 'Inter Tight',sans-serif;margin:14px 0 4px}
   </div>
 </section>
 <div class="load" id="load">Se încarcă datele…</div>
-<script src="../../vendor/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const CFG = {"id": "D", "layers": [{"col": "Viteza (km/h)", "label": "Viteza – pe linia curentă și punctuale", "desc": "Restricțiile din stații sunt ascunse; le vedeți în stratul următor.", "where": ["Categoria", ["în stație"], true], "bins": [16, 31, 51, 81], "labels": ["≤ 15 km/h", "20–30 km/h", "35–50 km/h", "55–80 km/h", "> 80 km/h"], "colors": ["#99000d", "#e53935", "#fb8c00", "#f2c522", "#9ccc65"]}, {"col": "Viteza (km/h)", "label": "Viteza – în stații (aparate de cale)", "desc": "", "where": ["Categoria", ["în stație"]], "bins": [16, 31, 51, 81], "labels": ["≤ 15 km/h", "20–30 km/h", "35–50 km/h", "55–80 km/h", "> 80 km/h"], "colors": ["#99000d", "#e53935", "#fb8c00", "#f2c522", "#9ccc65"]}, {"col": "Viteza (km/h)", "label": "Viteza – toate restricțiile", "desc": "", "bins": [16, 31, 51, 81], "labels": ["≤ 15 km/h", "20–30 km/h", "35–50 km/h", "55–80 km/h", "> 80 km/h"], "colors": ["#99000d", "#e53935", "#fb8c00", "#f2c522", "#9ccc65"]}, {"col": "Categoria", "label": "Categoria restricției", "desc": "", "type": "cat"}, {"col": "Timp pierdut (min)", "label": "Timpul pierdut de un tren de călători (min)", "desc": "", "bins": [0.1, 0.3, 0.6, 1.2]}, {"col": "Lungime (km)", "label": "Lungimea (km)", "desc": "", "bins": [0.2, 0.5, 1, 3]}, {"col": "Regionala", "label": "Regionala", "desc": "", "type": "cat"}, {"col": "Fir", "label": "Firul", "desc": "", "type": "cat"}], "pct": [], "pp": [], "cities": [["București", 44.44, 26.1], ["Cluj-Napoca", 46.77, 23.59], ["Iași", 47.16, 27.58], ["Timișoara", 45.75, 21.21], ["Constanța", 44.17, 28.62], ["Brașov", 45.66, 25.61], ["Craiova", 44.32, 23.8], ["Galați", 45.44, 28.04], ["Oradea", 47.05, 21.92], ["Suceava", 47.65, 26.26], ["Arad", 46.18, 21.31], ["Sibiu", 45.79, 24.13], ["Bacău", 46.57, 26.91], ["Pitești", 44.86, 24.87], ["Ploiești", 44.94, 26.02]], "unit": "restricții", "r": 3.5};
+const CFG = {"id": "D", "layers": [{"col": "Viteza (km/h)", "label": "Viteza – pe linia curentă și punctuale", "desc": "Restricțiile din stații sunt ascunse; le vedeți în stratul următor.", "where": ["Categoria", ["în stație"], true], "bins": [16, 31, 51, 81], "labels": ["≤ 15 km/h", "20–30 km/h", "35–50 km/h", "55–80 km/h", "> 80 km/h"], "colors": ["#99000d", "#e53935", "#fb8c00", "#f2c522", "#9ccc65"]}, {"col": "Viteza (km/h)", "label": "Viteza – în stații (aparate de cale)", "desc": "", "where": ["Categoria", ["în stație"]], "bins": [16, 31, 51, 81], "labels": ["≤ 15 km/h", "20–30 km/h", "35–50 km/h", "55–80 km/h", "> 80 km/h"], "colors": ["#99000d", "#e53935", "#fb8c00", "#f2c522", "#9ccc65"]}, {"col": "Viteza (km/h)", "label": "Viteza – toate restricțiile", "desc": "", "bins": [16, 31, 51, 81], "labels": ["≤ 15 km/h", "20–30 km/h", "35–50 km/h", "55–80 km/h", "> 80 km/h"], "colors": ["#99000d", "#e53935", "#fb8c00", "#f2c522", "#9ccc65"]}, {"col": "Categoria", "label": "Categoria restricției", "desc": "", "type": "cat"}, {"col": "Timp pierdut IC/IR (min)", "label": "Timpul pierdut de un tren IC/IR (min)", "desc": "Lungimea din B.A.R. plus lungimea trenului (300 m), cu frânare și accelerare; restricțiile punctuale cu 50 m.", "where": ["Categoria", ["în stație"], true], "bins": [0.5, 1, 2, 4]}, {"col": "Timp pierdut R/R-E (min)", "label": "Timpul pierdut de un tren R/R-E (min)", "desc": "Trenul de 200 m, frânare 0,6 și accelerare 0,4 m/s².", "where": ["Categoria", ["în stație"], true], "bins": [0.5, 1, 2, 4]}, {"col": "Timp pierdut marfă (min)", "label": "Timpul pierdut de un tren de marfă (min)", "desc": "Trenul de 650 m, cel mult 80 km/h, frânare 0,3 și accelerare 0,1 m/s².", "where": ["Categoria", ["în stație"], true], "bins": [0.5, 1, 2, 4]}, {"col": "Lungime (km)", "label": "Lungimea (km)", "desc": "", "bins": [0.2, 0.5, 1, 3]}, {"col": "Regionala", "label": "Regionala", "desc": "", "type": "cat"}, {"col": "Fir", "label": "Firul", "desc": "", "type": "cat"}], "pct": [], "pp": [], "cities": [["București", 44.44, 26.1], ["Cluj-Napoca", 46.77, 23.59], ["Iași", 47.16, 27.58], ["Timișoara", 45.75, 21.21], ["Constanța", 44.17, 28.62], ["Brașov", 45.66, 25.61], ["Craiova", 44.32, 23.8], ["Galați", 45.44, 28.04], ["Oradea", 47.05, 21.92], ["Suceava", 47.65, 26.26], ["Arad", 46.18, 21.31], ["Sibiu", 45.79, 24.13], ["Bacău", 46.57, 26.91], ["Pitești", 44.86, 24.87], ["Ploiești", 44.94, 26.02]], "unit": "restricții", "r": 3.5};
 </script>
 <script>
 {
@@ -239,7 +240,7 @@ window.BARS = (items, o) => { o = o || {}; const m = Math.max(...items.map(x => 
 window.TABS = (panes) => `<div class="tabs" role="tablist">${panes.map((p, i) => `<button role="tab" data-p="${i}" aria-selected="${i === 0}">${esc(p[0])}</button>`).join('')}</div><div>${panes.map((p, i) => `<div data-p="${i}" ${i ? 'hidden' : ''}>${p[1]}</div>`).join('')}</div>`;
 window.esc = esc; window.nf = nf;
 
-window.EXTRA = (D, u) => { const [h, r] = D.tab.regionale; const i = h.indexOf('km de fir'), j = h.indexOf('Timp pierdut, un tren (min)') >= 0 ? h.indexOf('Timp pierdut, un tren (min)') : 5;
+window.EXTRA = (D, u) => { const [h, r] = D.tab.regionale; const i = h.indexOf('km de fir'), j = h.indexOf('Timp pierdut, un tren IC/IR (min)');
   return `<h4>Pe regionale</h4>` + BARS(r.filter(x => x[0] && !String(x[0]).startsWith('Total')).map(x => [x[0], x[i]]), {u: ' km', d: 0}) + TABLE(h, r); };
 init().catch(e => { $('load').textContent = 'Datele nu s-au putut încărca: ' + e.message; });
 }

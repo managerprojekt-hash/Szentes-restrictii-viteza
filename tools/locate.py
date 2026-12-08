@@ -4,6 +4,7 @@
 - owning regional branch, TUI section and maximum speed: from the nearest calibration point of the line;
 - time lost by a passenger train: L * (1/v - 1/vmax) * 60 (no braking / acceleration).
 Deduplicates the restrictions that appear in several regional bulletins."""
+from timp import toate
 import re, json, bisect, unicodedata, collections
 
 def dist(a, b):
@@ -137,10 +138,7 @@ class Locator:
             ro = min(cand, key=lambda x: dist(g[0], SEAT[x]))
         s = near[4] if near else ''
         vx = near[5] if near else None
-        pm = None
-        if r['ct'] == 'L' and r['L'] and r['v'] and vx and vx > r['v']:
-            pm = round(r['L'] * (1 / r['v'] - 1 / vx) * 60, 2)
-        return dict(g=g, ro=ro, s=s, vx=vx, pm=pm)
+        return dict(g=g, ro=ro, s=s, vx=vx, **toate(r['ct'], r['L'], r['v'], vx))
 
 
 def dedupe(recs):

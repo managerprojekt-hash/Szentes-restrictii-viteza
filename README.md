@@ -7,7 +7,7 @@ Hartă interactivă a restricțiilor de viteză din buletinele de avizare (B.A.R
 ## Ce face
 
 - alegeți orice decadă din arhivă și o comparați cu decada anterioară, cu aceeași decadă de acum un an sau cu oricare alta: restricțiile apărute, ridicate, înăsprite și relaxate;
-- statistici pe rețea, regionale, magistrale și linii: număr de restricții, km de fir restricționați, timp pierdut estimat;
+- statistici pe rețea, regionale, magistrale și linii: număr de restricții, km de fir restricționați, timp pierdut estimat pe categorii de trenuri (IC/IR, R/R-E, marfă: lungimea din buletin plus lungimea trenului, cu frânare și accelerare — vezi `tools/timp.py`);
 - evoluția în timp și aceeași decadă în fiecare an (2020–2026);
 - descărcarea selecției în CSV, pentru verificare.
 

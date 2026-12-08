@@ -42,7 +42,8 @@ def stats(R):
         L = [r for r in rs if r['ct'] == 'L']
         c = collections.Counter(next(k for k, f in CLS if f(r['v'])) for r in rs)
         return dict(n=len(rs), nL=len(L), nP=sum(r['ct'] == 'P' for r in rs), nS=sum(r['ct'] == 'S' for r in rs),
-                    km=round(sum(r['L'] or 0 for r in L), 2), pm=round(sum(r['pm'] or 0 for r in rs), 1), cls=dict(c))
+                    km=round(sum(r['L'] or 0 for r in L), 2), pm=round(sum(r.get('pm') or 0 for r in rs), 1),
+                    pmR=round(sum(r.get('pmR') or 0 for r in rs), 1), pmM=round(sum(r.get('pmM') or 0 for r in rs), 1), cls=dict(c))
     by = lambda f: {k: agg(v) for k, v in sorted(group(R, f).items())}
     return dict(retea=agg(R), regionala=by(lambda r: r['ro'] or '—'), magistrala=by(lambda r: (re.match(r'\d', r['l']).group(0) + '00') if re.match(r'\d', r['l']) else '—'),
                 linie=by(lambda r: r['l']))
