@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Punctualitatea trenurilor de călători</title>
+<meta name="claude:search" content="Hartă interactivă a punctualității trenurilor de călători pe secțiunile magistralelor CFR: variația întârzierii, percentila 90, pierderile peste 15 minute și rezerva suplimentară, cu tabele pe categorii, operatori, luni și căutare pe tren.">
+<link rel="stylesheet" href="../../vendor/leaflet.css">
+<style>
+/* VOICE: sobru, de birou de grafică feroviar; IDEA: schema rețelei din biroul de mișcare, colorată după un indicator;
+   PICTURE: harta întreagă, ecran complet; COLOUR: verde închis de cale ferată + semnal galben-verde, roșu pentru probleme;
+   TYPE: Inter Tight titluri, Inter text; LAYOUT: bară sus, hartă, panou glisant jos (telefon) sau lateral (ecran lat). */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#0f1714);--map:light-dark(#eef0ec,#101a16);--ink:light-dark(#14201c,#e7ede9);--mute:light-dark(#5b6b64,#9fb0a8);--card:light-dark(#ffffff,#16231e);--line:light-dark(#d6dbd6,#26352f);--head:#00463c;--lime:#e6f5c8;--acc:#ff6f59}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:fixed;z-index:1000;left:0;right:0;top:0;background:var(--head);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.top h1{font:700 17px/1.15 'Inter Tight',Inter,sans-serif;margin:0;flex:1 1 220px;text-wrap:balance}
+.top h1 small{display:block;font:400 12px/1.3 Inter,sans-serif;color:var(--lime);opacity:.9}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 300px;justify-content:flex-end}
+.ctl select,.ctl input{min-height:40px;border-radius:8px;border:0;padding:6px 10px;background:#fff;color:#14201c;font-size:16px;max-width:100%}
+.ctl select{flex:1 1 200px}.ctl input{flex:1 1 140px}
+.ctl select:focus-visible,.ctl input:focus-visible,button:focus-visible{outline:3px solid var(--lime);outline-offset:1px}
+#map{position:fixed;left:0;right:0;bottom:0;background:var(--map)}
+.leaflet-container{background:var(--map);font:inherit}
+.leaflet-popup-content-wrapper{background:var(--card);color:var(--ink);border-radius:10px}
+.leaflet-popup-tip{background:var(--card)}
+.leaflet-popup-content{margin:12px 14px;max-height:52vh;overflow:auto;min-width:240px}
+.pop h3{font:700 15px/1.2 'Inter Tight',sans-serif;margin:0 0 8px}
+.pop table{border-collapse:collapse;font-size:13px;width:100%}
+.pop td{border-top:1px solid var(--line);padding:3px 4px;vertical-align:top}
+.pop td:first-child{color:var(--mute);width:58%}
+.pop td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pop .hl td{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:600;color:var(--ink)}
+.lbl{background:none;border:0;box-shadow:none;font:600 11px Inter,sans-serif;color:var(--mute)}
+.lbl::before{display:none}
+</style>
+<header class="top" id="top">
+  <h1><a href="../" style="color:#e6f5c8;text-decoration:none;font-size:13px;font-weight:600;display:block">← Toate hărțile</a>Punctualitatea trenurilor de călători<small>Pe un an: 09.11.2025–08.11.2026 · secțiunile magistralelor, categorii, operatori, trenuri</small></h1>
+  <div class="ctl">
+    <select id="lay" aria-label="Indicatorul afișat"></select>
+    <select id="var" aria-label="Sensul" hidden></select>
+    <input id="q" type="search" placeholder="Caută secția, stația…" aria-label="Caută" list="ql">
+    <datalist id="ql"></datalist>
+  </div>
+</header>
+<div id="map" role="application" aria-label="Harta"></div>
+<style>
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;max-height:62vh;background:var(--card);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;transition:transform .25s ease;padding-bottom:env(safe-area-inset-bottom)}
+.sheet.min{transform:translateY(calc(100% - 136px - env(safe-area-inset-bottom)))}
+.grab{display:flex;align-items:center;gap:10px;padding:8px 14px;border:0;background:none;width:100%;text-align:left;cursor:pointer;min-height:44px}
+.grab::before{content:"";width:36px;height:4px;border-radius:2px;background:var(--line);position:absolute;left:50%;top:6px;transform:translateX(-50%)}
+.grab b{font:700 15px 'Inter Tight',sans-serif;flex:1}
+.grab span{font-size:13px;color:var(--mute)}
+.body{overflow:auto;padding:0 14px 16px}
+.leg{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.sheet.min .leg{flex-wrap:nowrap;overflow-x:auto}.leg button{flex:none}
+.leg button{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:20px;padding:6px 10px;min-height:36px;font-size:13px;cursor:pointer}
+.leg button.off{opacity:.35;text-decoration:line-through}
+.leg i{width:14px;height:14px;border-radius:3px;flex:none}
+.note{font-size:13px;color:var(--mute);margin:6px 0 12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:thin}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 10px;min-height:38px;font-size:13px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--head);color:#fff;border-color:var(--head)}
+.scroll{overflow-x:auto}
+table.t{border-collapse:collapse;font-size:12.5px;width:max-content;min-width:100%}
+table.t th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:600;color:var(--mute);padding:6px 8px;border-bottom:2px solid var(--line);max-width:150px;white-space:normal;vertical-align:bottom}
+table.t td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+.bars{display:grid;gap:5px;margin:6px 0 12px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:13px}
+.bar s{display:block;height:14px;border-radius:3px;background:var(--head);text-decoration:none}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.hr{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
+.hr input{flex:1;accent-color:var(--head);height:32px}
+.hr button{min-width:44px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.hr output{font:700 18px 'Inter Tight',sans-serif;min-width:4.2em;text-align:right}
+h4{font:700 14px 'Inter Tight',sans-serif;margin:14px 0 4px}
+.load{position:fixed;inset:0;display:grid;place-items:center;z-index:2000;background:var(--bg);font-size:14px;color:var(--mute)}
+@media (min-width:900px){.sheet{left:auto;top:0;width:400px;max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--line)}.sheet.min{transform:none}.grab::before{display:none}}
+</style>
+<section class="sheet min" id="sheet" aria-label="Legenda și datele">
+  <button class="grab" id="grab" aria-expanded="false"><b id="lt">Legenda</b><span id="cnt"></span></button>
+  <div class="body" id="body">
+    <div class="leg" id="leg"></div>
+    <div id="hour" hidden class="hr"><button id="play" aria-label="Pornește animația pe ore">▶</button><input id="hs" type="range" min="0" max="23" value="8" aria-label="Ora"><output id="ho">08:00</output></div>
+    <p class="note" id="desc"></p>
+    <div id="extra"></div>
+    <p class="note">Sursa: CNCF „CFR” SA (circulatie.infofer.ro, fișierul de capacități, buletinele B.A.R.), prelucrare I. Szentes; geometria: secțiile TUI, schematic.</p>
+  </div>
+</section>
+<div class="load" id="load">Se încarcă datele…</div>
+<script src="../../vendor/leaflet.js"></script>
+<script>
+const CFG = {"id": "E", "layers": [{"col": "variația la 100 km (min)", "label": "Întârzierea câștigată la 100 km (min)", "desc": "", "bins": [1, 2.5, 5, 8]}, {"col": "variația medie (min)", "label": "Variația medie a întârzierii pe secțiune (min)", "desc": "", "bins": [0.5, 1, 2, 4]}, {"col": "Q90 (min)", "label": "Percentila 90 a variației (min)", "desc": "", "bins": [3, 6, 10, 15]}, {"col": "cu pierdere (cotă)", "label": "Circulații cu pierdere", "desc": "", "bins": [0.3, 0.45, 0.6, 0.75], "fmt": "p"}, {"col": "cu peste 15 min (cotă)", "label": "Circulații cu peste 15 min pierdere", "desc": "", "bins": [0.01, 0.03, 0.05, 0.1], "fmt": "p"}, {"col": "rezervă suplimentară, regula cuantilei λ=2,2 (min)", "label": "Rezerva suplimentară, regula cuantilei λ = 2,2 (min)", "desc": "", "bins": [0.5, 1, 2, 3]}, {"col": "circulații", "label": "Circulații pe an", "desc": "", "dir": "good"}, {"col": "magistrala", "label": "Magistrala", "desc": "", "type": "cat"}], "pct": ["cu pierdere (cotă)", "cu peste 15 min (cotă)"], "pp": [], "cities": [["București", 44.44, 26.1], ["Cluj-Napoca", 46.77, 23.59], ["Iași", 47.16, 27.58], ["Timișoara", 45.75, 21.21], ["Constanța", 44.17, 28.62], ["Brașov", 45.66, 25.61], ["Craiova", 44.32, 23.8], ["Galați", 45.44, 28.04], ["Oradea", 47.05, 21.92], ["Suceava", 47.65, 26.26], ["Arad", 46.18, 21.31], ["Sibiu", 45.79, 24.13], ["Bacău", 46.57, 26.91], ["Pitești", 44.86, 24.87], ["Ploiești", 44.94, 26.02]], "unit": "secțiuni", "variants": null, "w": 6};
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (v, d) => (typeof v === 'number') ? v.toLocaleString('ro-RO', {maximumFractionDigits: d ?? (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2)}) : esc(v === true ? 'da' : v === false ? 'nu' : v);
+const PCT = CFG.pct || [], PP = CFG.pp || [];
+let cols = [], ci = {};
+const fmt = (c, v) => v == null || v === '' ? '' : (PCT.includes(c) && typeof v === 'number') ? nf(v * 100, 1) + '%' : (PP.includes(c) && typeof v === 'number') ? nf(v, 1) + '%' : nf(v);
+const UTIL = {b: [50, 70, 85, 100, 120], c: ['#2e7d32', '#9ccc65', '#f2c522', '#fb8c00', '#e53935', '#7b1fa2']};
+const BAD = ['#fde4d6', '#fcae91', '#fb6a4a', '#de2d26', '#99000d'], GOOD = ['#e8f3e2', '#b5dca2', '#6fbf73', '#2e8b57', '#0b5d3b'];
+const CAT = ['#00796b', '#e53935', '#f2a900', '#3949ab', '#8e24aa', '#6d4c41', '#00acc1', '#7cb342', '#ec407a', '#546e7a', '#ff7043', '#5c6bc0'];
+const dark = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
+let map, feats = [], lay, layers = [], cur, variant = 0, hidden = new Set(), hour = 8, D;
+function sizeMap() { const t = $('top').offsetHeight; $('map').style.top = t + 'px'; if (innerWidth >= 900) { $('sheet').style.top = t + 'px'; $('map').style.right = '400px'; } else { $('sheet').style.top = ''; $('map').style.right = '0'; } map && map.invalidateSize(); }
+function val(f, L, vi) {
+  if (L.hour) { const h = f.h; return h ? h[hour] : null; }
+  if (L.where) { const w = f.v[0] && f.v[0][ci[L.where[0]]]; if (L.where[1].includes(w) === !!L.where[2]) return undefined; }
+  const vs = f.v, k = ci[L.col];
+  const pick = i => vs[i] ? vs[i][k] : null;
+  if (vs.length === 1) return pick(0);
+  if (vi === 'max' || vi == null) { const a = vs.map((_, i) => pick(i)).filter(x => typeof x === 'number'); if (a.length) return Math.max(...a); return pick(0) ?? pick(1); }
+  return pick(vi);
+}
+function classes(L) {
+  if (L.type === 'cat') {
+    const seen = new Map(); feats.forEach(f => { const v = val(f, L, variant); if (v != null && v !== '') seen.set(v, (seen.get(v) || 0) + 1); });
+    const ks = L.order ? L.order.filter(k => seen.has(k)).concat([...seen.keys()].filter(k => !L.order.includes(k))) : [...seen.keys()].sort((a, b) => seen.get(b) - seen.get(a));
+    return ks.map((k, i) => ({lab: String(k), test: v => v === k, col: (L.colors && L.colors[k]) || CAT[i % CAT.length]}));
+  }
+  let b, c;
+  const sc = L.scale || 'seq';
+  if (sc === 'util') { const m = L.fmt === 'pp' ? 1 : 0.01; b = UTIL.b.map(x => x * m); c = UTIL.c; }
+  else if (L.bins) { b = L.bins; c = L.colors || (L.dir === 'good' ? GOOD : BAD).slice(0, b.length + 1); if (L.rev) c = c.slice().reverse(); }
+  else {
+    const a = feats.map(f => val(f, L, variant)).filter(x => typeof x === 'number').sort((x, y) => x - y);
+    const q = p => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+    b = [...new Set([q(.2), q(.4), q(.6), q(.8)])]; c = (L.dir === 'good' ? GOOD : BAD).slice(0, b.length + 1);
+  }
+  const f1 = x => L.fmt === 'p' ? nf(x * 100, 0) + '%' : L.fmt === 'pp' ? nf(x, 0) + '%' : nf(x);
+  const out = [];
+  for (let i = 0; i <= b.length; i++) {
+    const lo = b[i - 1], hi = b[i];
+    out.push({lab: L.labels ? L.labels[i] : i === 0 ? '< ' + f1(hi) : i === b.length ? '≥ ' + f1(lo) : f1(lo) + ' – ' + f1(hi), test: v => typeof v === 'number' && (lo == null || v >= lo) && (hi == null || v < hi), col: c[i]});
+  }
+  return out;
+}
+function styleOf(f, K) {
+  const v = val(f, cur, variant);
+  const k = K.findIndex(k => k.test(v));
+  f.k = k;
+  if (v === undefined) { f.k = -2; return {opacity: 0, fillOpacity: 0}; }
+  const off = k < 0 || hidden.has(k);
+  return {color: k < 0 ? (dark() ? '#3a4a44' : '#b9c2bd') : K[k].col, weight: (CFG.w || 4) + (k >= 0 ? 0 : -1.5), opacity: off ? (k < 0 ? .55 : .08) : .95, fillOpacity: off ? .08 : .9, fillColor: k < 0 ? '#999' : K[k].col};
+}
+function popup(f) {
+  const sel = cur.col;
+  let rows = '';
+  const multi = f.v.length > 1;
+  const show = CFG.popcols || cols;
+  for (const c of show) {
+    const k = ci[c]; if (k == null) continue;
+    const vs = f.v.map(v => v ? v[k] : null);
+    if (vs.every(x => x == null || x === '')) continue;
+    rows += `<tr class="${c === sel ? 'hl' : ''}"><td>${esc(c)}</td>${vs.map(x => `<td class="${typeof x === 'number' ? 'n' : ''}">${fmt(c, x)}</td>`).join('')}</tr>`;
+  }
+  const hd = multi ? `<tr><td></td>${CFG.variants.map(v => `<td class="n"><b>${esc(v)}</b></td>`).join('')}</tr>` : '';
+  const hp = f.h ? `<p style="margin:4px 0;font-size:12px;color:var(--mute)">Profil orar (limita superioară): ${f.h.map((x, i) => `${i}h ${nf(x, 0)}%`).join(' · ')}</p>` : '';
+  return `<div class="pop"><h3>${esc(f.n)}</h3>${hp}<table>${hd}${rows}</table></div>`;
+}
+function draw() {
+  const K = classes(cur);
+  const counts = K.map(() => 0); let none = 0;
+  for (const f of feats) { f.layer.setStyle(styleOf(f, K)); if (f.k >= 0) counts[f.k]++; else if (f.k === -1) none++; }
+  $('leg').innerHTML = K.map((k, i) => `<button data-i="${i}" class="${hidden.has(i) ? 'off' : ''}" aria-pressed="${!hidden.has(i)}"><i style="background:${k.col}"></i>${esc(k.lab)} <span style="color:var(--mute)">${counts[i]}</span></button>`).join('') + (none ? `<button disabled><i style="background:#b9c2bd"></i>fără date <span style="color:var(--mute)">${none}</span></button>` : '');
+  $('lt').textContent = cur.label;
+  $('cnt').textContent = `${feats.length} ${CFG.unit || 'elemente'}`;
+  $('desc').textContent = cur.desc || '';
+  try { localStorage.setItem('lay:' + CFG.id, cur.label); } catch (e) {}
+}
+async function getJSON(u) {
+  const r = await fetch(u); const rd = r.body.getReader(); const ch = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; ch.push(value); n += value.length; $('load').textContent = `Se încarcă datele… ${(n / 1024).toFixed(0)} KB`; }
+  return JSON.parse(new TextDecoder().decode(await new Blob(ch).arrayBuffer()));
+}
+async function init() {
+  map = L.map('map', {preferCanvas: true, zoomControl: true, attributionControl: false, zoomSnap: .5}).setView([45.9, 25.0], 7);
+  sizeMap(); addEventListener('resize', sizeMap); const roTop = new ResizeObserver(sizeMap); roTop.observe($('top'));
+  const [net, data] = await Promise.all([getJSON('retea.json'), getJSON('data.json')]);
+  D = data; cols = data.cols; cols.forEach((c, i) => ci[c] = i);
+  const base = dark() ? '#2b3a34' : '#c9d0cb';
+  net.forEach(([l, p]) => L.polyline(p, {color: base, weight: 1.2, interactive: false}).addTo(map));
+  for (const [n, la, lo] of CFG.cities || []) L.tooltip({permanent: true, direction: 'center', className: 'lbl'}).setLatLng([la, lo]).setContent(n).addTo(map);
+  feats = data.f;
+  const opts = new Set();
+  for (const f of feats) {
+    f.layer = f.pt ? L.circleMarker(f.pt, {radius: CFG.r || 4, weight: 1}) : L.polyline(f.g, {weight: CFG.w || 4, lineCap: 'round'});
+    f.layer.bindPopup(() => popup(f), {maxWidth: Math.min(420, innerWidth - 40)}).addTo(map);
+    opts.add(f.n);
+  }
+  $('ql').innerHTML = [...opts].sort().map(n => `<option value="${esc(n)}">`).join('');
+  layers = CFG.layers.filter(L => L.hour || ci[L.col] != null);
+  $('lay').innerHTML = layers.map((L, i) => `<option value="${i}">${esc(L.label)}</option>`).join('');
+  let saved = null; try { saved = localStorage.getItem('lay:' + CFG.id); } catch (e) {}
+  const si = Math.max(0, layers.findIndex(L => L.label === saved));
+  $('lay').value = si; cur = layers[si];
+  if (CFG.variants) { $('var').hidden = false; $('var').innerHTML = `<option value="max">ambele sensuri: maximul</option>` + CFG.variants.map((v, i) => `<option value="${i}">${esc(v)}</option>`).join(''); variant = 'max'; }
+  $('lay').onchange = () => { cur = layers[+$('lay').value]; hidden.clear(); $('hour').hidden = !cur.hour; draw(); };
+  $('var').onchange = () => { variant = $('var').value === 'max' ? 'max' : +$('var').value; draw(); };
+  $('leg').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; const i = +b.dataset.i; hidden.has(i) ? hidden.delete(i) : hidden.add(i); draw(); };
+  $('q').onchange = () => { const f = feats.find(f => f.n === $('q').value) || feats.find(f => f.n.toLowerCase().includes($('q').value.toLowerCase())); if (!f) return; const b = f.pt ? L.latLng(f.pt).toBounds(3000) : f.layer.getBounds(); map.fitBounds(b, {maxZoom: 11, padding: [40, 40]}); f.layer.openPopup(); };
+  $('grab').onclick = () => { const m = $('sheet').classList.toggle('min'); $('grab').setAttribute('aria-expanded', !m); };
+  $('hs').oninput = () => { hour = +$('hs').value; $('ho').textContent = String(hour).padStart(2, '0') + ':00'; draw(); };
+  let timer = null;
+  $('play').onclick = () => { if (timer) { clearInterval(timer); timer = null; $('play').textContent = '▶'; return; } $('play').textContent = '❚❚'; timer = setInterval(() => { $('hs').value = (+$('hs').value + 1) % 24; $('hs').oninput(); }, 900); };
+  $('hour').hidden = !cur.hour;
+  draw();
+  const all = L.featureGroup(feats.map(f => f.layer)); map.fitBounds(all.getBounds(), {padding: [10, 10]});
+  if (window.EXTRA) $('extra').innerHTML = window.EXTRA(D, {esc, nf, fmt});
+  bindTabs();
+  $('load').remove();
+}
+function bindTabs() {
+  document.querySelectorAll('.tabs').forEach(t => t.addEventListener('click', e => {
+    const b = e.target.closest('button[data-p]'); if (!b) return;
+    t.querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', x === b));
+    const box = t.nextElementSibling; box.querySelectorAll(':scope > [data-p]').forEach(p => p.hidden = p.dataset.p !== b.dataset.p);
+  }));
+}
+window.TABLE = (h, rows, o) => {
+  o = o || {}; const keep = o.cols ? o.cols.map(c => h.indexOf(c)).filter(i => i >= 0) : h.map((_, i) => i);
+  return `<div class="scroll" style="max-height:${o.max || 340}px"><table class="t${o.stack ? ' stack' : ''}"><thead><tr>${keep.map(i => `<th>${esc(h[i])}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${keep.map(i => `<td class="${typeof r[i] === 'number' ? 'n' : ''}" title="${esc(r[i])}">${fmt(h[i], r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+};
+window.BARS = (items, o) => { o = o || {}; const m = Math.max(...items.map(x => x[1] || 0)) || 1; return `<div class="bars">${items.map(([k, v]) => `<div class="bar"><span>${esc(k)}</span><s style="width:${(100 * (v || 0) / m).toFixed(1)}%;${o.col ? 'background:' + o.col : ''}"></s><em>${nf(v, o.d)}${o.u || ''}</em></div>`).join('')}</div>`; };
+window.TABS = (panes) => `<div class="tabs" role="tablist">${panes.map((p, i) => `<button role="tab" data-p="${i}" aria-selected="${i === 0}">${esc(p[0])}</button>`).join('')}</div><div>${panes.map((p, i) => `<div data-p="${i}" ${i ? 'hidden' : ''}>${p[1]}</div>`).join('')}</div>`;
+window.esc = esc; window.nf = nf;
+
+window.EXTRA = (D, u) => {
+  const T = D.tab, pane = (k, lab, col) => { const [h, r] = T[k]; const i = h.indexOf(col);
+    return BARS(r.map(x => [x[0], x[i]]), {u: '%', d: 1}) + TABLE(h, r); };
+  const [ht, rt] = T['Trenuri'];
+  return `<p class="note">Bara = trenurile sosite cu cel mult 5 min întârziere (reg_p5, %).</p>` + TABS([
+    ['Categorii', pane('Categorii', 'Categoria', 'reg_p5')], ['Operatori', pane('Operatori', 'Operatori', 'reg_p5')],
+    ['Magistrale', pane('Magistrale', 'Magistrale', 'reg_p5')], ['Distanțe', pane('Distanțe', 'Distanțe', 'reg_p5')], ['Luni', pane('Luni', 'Luni', 'reg_p5')],
+    ['Trenuri reprezentative', TABLE(...T['Trenuri reprezentative'])],
+    ['Toate trenurile', `<input id="tq" type="search" placeholder="Caută trenul, relația, operatorul…" style="width:100%;min-height:40px;font-size:16px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);margin:4px 0 8px"><div id="tt"></div>`]]);
+};
+document.addEventListener('input', e => { if (e.target.id !== 'tq') return; const [h, r] = window._T; const q = e.target.value.toLowerCase();
+  const m = q ? r.filter(x => x.slice(0, 4).join(' ').toLowerCase().includes(q)) : r; document.getElementById('tt').innerHTML = TABLE(h, m.slice(0, 300)) + (m.length > 300 ? `<p class="note">Primele 300 din ${m.length}.</p>` : ''); });
+const _o = window.EXTRA; window.EXTRA = (D, u) => { window._T = D.tab['Trenuri']; setTimeout(() => { const t = document.getElementById('tq'); t && t.dispatchEvent(new Event('input', {bubbles: true})); }, 0); return _o(D, u); };
+init().catch(e => { $('load').textContent = 'Datele nu s-au putut încărca: ' + e.message; });
+}
+</script>
+</body>
+</html>
