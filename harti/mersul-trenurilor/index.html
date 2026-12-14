@@ -66,9 +66,10 @@ section.view{display:none;padding:10px 0 40px}section.view.on{display:block}
 <section class="view wrap" id="harta">
 <style>#map{height:min(72vh,640px);border-radius:12px;background:var(--card)}.leaflet-container{font:inherit;background:var(--card)}.lp h3{margin:0 0 4px}.lp{max-height:300px;overflow:auto;font-size:13.5px}.lp table{font-size:13px}</style>
 <div class="grid2" style="grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)">
-<div><div id="map"></div><div class="leg" id="mleg"></div></div>
+<div><div id="map"></div><div class="leg" id="mleg"></div><p class="small mut" style="margin:2px 0 0">Faceți clic oriunde pe o linie: se alege secția cea mai apropiată, iar dedesubt apar toate trenurile care o parcurg, pe operatori, cu orele la punctul ales.</p></div>
 <div class="card" id="mside" style="margin:0;max-height:min(72vh,640px);overflow:auto"><h3>Rețeaua în cifre</h3><div id="mstat" class="small"></div><p class="small mut">Atingeți o secție sau o stație de pe hartă pentru trenurile care o parcurg, cu distanța kilometrică.</p></div>
 </div>
+<div id="secv"></div>
 </section>
 
 <section class="view wrap" id="cauta">
@@ -163,7 +164,7 @@ function agg(){
     for(let i=0;i<R.length-1;i++)if(!isP(R[i]))A.dep[R[i][0]]+=w;for(let i=1;i<R.length;i++)if(!isP(R[i]))A.arr[R[i][0]]+=w}
   return A}
 let A;
-function render(){A=agg();kpi();drawMap();mapStats();opView();catView();relations();analyses();topSt();if(curTrain)openTrain(curTrain,true)}
+function render(){A=agg();kpi();drawMap();mapStats();opView();catView();relations();analyses();topSt();if(curTrain)openTrain(curTrain,true);if(SEL){const k=SEL.s.a+'_'+SEL.s.b;const ns=A.sec.get(k);if(ns){SEL.s=ns;secPanel()}else{SEL=null;secPanel()}}}
 function kpi(){
   const tk=A.tr.reduce((s,t)=>s+t.km*t.zile,0),td=A.tr.reduce((s,t)=>s+W(t),0),T=A.tr.reduce((s,t)=>s+t.T*t.zile,0);
   let km=0;for(const s of A.sec.values())km+=s.km;
@@ -178,14 +179,76 @@ function initMap(R){
   map=L.map('map',{preferCanvas:true,zoomSnap:.25}).setView([45.9,25],6.6);
   L.layerGroup(R.map(([l,p])=>L.polyline(p,{color:'#9b8c86',weight:1,opacity:.45,interactive:false}))).addTo(map);
   lay=L.layerGroup().addTo(map);
+  map.on('click',e=>pickSec(e.latlng));
   $('#mleg').innerHTML='<b class="small">Trenuri pe zi pe secție:</b> '+CL.map(c=>`<span style="--c:${c[1]}">${c[2]}</span>`).join('');
 }
 function drawMap(){
   lay.clearLayers();const renderer=L.canvas({padding:.3});
   const S=[...A.sec.values()].sort((a,b)=>a.w-b.w);
   for(const s of S){const a=ST[s.a],b=ST[s.b];if(a.la==null||b.la==null)continue;
-    L.polyline([[a.la,a.lo],[b.la,b.lo]],{renderer,color:col(s.w),weight:1.5+Math.min(7,Math.sqrt(s.w)*0.9),opacity:.95}).on('click',e=>secPop(s,e.latlng)).addTo(lay)}
-  ST.forEach((s,i)=>{const d=A.dep[i];if(s.la==null||d<20)return;L.circleMarker([s.la,s.lo],{renderer,radius:2+Math.sqrt(d)/3,color:'#1a1817',weight:1,fillColor:'#fff',fillOpacity:1}).on('click',e=>stPop(i,e.latlng)).addTo(lay)})}
+    L.polyline([[a.la,a.lo],[b.la,b.lo]],{renderer,color:col(s.w),weight:1.5+Math.min(7,Math.sqrt(s.w)*0.9),opacity:.95}).addTo(lay)}
+  ST.forEach((s,i)=>{const d=A.dep[i];if(s.la==null||d<20)return;L.circleMarker([s.la,s.lo],{renderer,radius:2+Math.sqrt(d)/3,color:'#1a1817',weight:1,fillColor:'#fff',fillOpacity:1}).on('click',e=>{L.DomEvent.stop(e);stPop(i,e.latlng)}).addTo(lay)})}
+
+let SEL=null,SF={dir:'',op:'',cat:'',q:'',sort:'pt'},OPEN=new Set();
+function pickSec(ll){
+  const p=map.latLngToLayerPoint(ll);let best=null,bd=1e9,bf=0;
+  for(const s of A.sec.values()){const a=ST[s.a],b=ST[s.b];if(a.la==null||b.la==null)continue;
+    const pa=map.latLngToLayerPoint([a.la,a.lo]),pb=map.latLngToLayerPoint([b.la,b.lo]);const dx=pb.x-pa.x,dy=pb.y-pa.y,L2=dx*dx+dy*dy;
+    let f=L2?((p.x-pa.x)*dx+(p.y-pa.y)*dy)/L2:0;f=Math.max(0,Math.min(1,f));const x=pa.x+f*dx-p.x,y=pa.y+f*dy-p.y,d=x*x+y*y;if(d<bd){bd=d;best=s;bf=f}}
+  if(!best||bd>40*40){L.popup().setLatLng(ll).setContent('<div class="lp">Pe această linie nu circulă trenuri de călători cu filtrele alese.</div>').openOn(map);return}
+  SEL={s:best,f:bf};OPEN.clear();hiSel();
+  const a=ST[best.a],b=ST[best.b];const pt=[a.la+bf*(b.la-a.la),a.lo+bf*(b.lo-a.lo)];
+  L.popup({maxWidth:300}).setLatLng(pt).setContent(`<div class="lp"><h3>${esc(a.n)} – ${esc(b.n)}</h3><p>${fmt(best.km,1)} km · ${fmt(best.w,1)} trenuri pe zi<br>punctul ales: la ${fmt(bf*best.km,1)} km de ${esc(a.n)}</p><a href="#harta" onclick="document.getElementById('secv').scrollIntoView({behavior:'smooth'});return false">Toate trenurile, pe operatori ↓</a></div>`).openOn(map);
+  secPanel();document.getElementById('secv').scrollIntoView({behavior:'smooth',block:'start'})}
+function secTrains(){
+  if(!SEL)return [];const s=SEL.s,f=SEL.f;const out=[];
+  for(const t of s.n){if(!ok(t))continue;const R=t.rows;
+    for(let i=1;i<R.length;i++){const x=R[i-1],y=R[i];if(!((x[0]===s.a&&y[0]===s.b)||(x[0]===s.b&&y[0]===s.a)))continue;
+      const fwd=x[0]===s.a;const t1=x[3]??x[2],t2=y[2]??y[3];const sp=t1!=null&&t2!=null?((t2-t1)%1440+1440)%1440:null;
+      const ff=fwd?f:1-f;const tp=sp==null?null:(t1+ff*sp)%1440;
+      out.push({t,fwd,from:x[0],to:y[0],t1,t2,sp,tp,tm:y[5],rst:y[6]||0,v:y[7],stopFrom:!isP(x)&&i-1>0,stopTo:!isP(y)&&i<R.length-1,orig:i-1===0,term:i===R.length-1,kmA:fwd?x[1]+f*s.km:y[1]+(1-f)*s.km,est:x[4]===-2||y[4]===-2});break}}
+  return out}
+const WD='LMMJVSD';
+function regim(t){const w=t.wd;return w.map((d,i)=>`<span title="${['luni','marți','miercuri','joi','vineri','sâmbătă','duminică'][i]}: ${d} zile" style="display:inline-block;width:1.35em;text-align:center;border-radius:3px;font-size:11.5px;${d>=48?'background:var(--teal);color:#fff':d>0?'background:var(--soft)':'color:var(--mut);text-decoration:line-through'}">${WD[i]}</span>`).join('')}
+function secPanel(){
+  const el=$('#secv');if(!SEL){el.innerHTML='';return}
+  const s=SEL.s,a=ST[s.a],b=ST[s.b];let L=secTrains();const all=L;
+  const opsIn=[...new Set(all.map(x=>x.t.op))],catsIn=[...new Set(all.map(x=>x.t.cat))];
+  L=L.filter(x=>(SF.dir===''||(SF.dir==='f')===x.fwd)&&(SF.op===''||+SF.op===x.t.op)&&(SF.cat===''||+SF.cat===x.t.cat)&&(!SF.q||x.t.nr.includes(SF.q)||(ST[x.t.O].n+' '+ST[x.t.D].n).toLowerCase().includes(SF.q.toLowerCase())));
+  const key={pt:x=>x.tp??9999,nr:x=>+x.t.nr.replace(/\D/g,''),v:x=>-(x.sp?s.km/x.sp:0),zile:x=>-x.t.zile,km:x=>-x.t.km}[SF.sort];L.sort((x,y)=>key(x)-key(y));
+  const wf=all.filter(x=>x.fwd).reduce((q,x)=>q+W(x.t),0),wb=all.filter(x=>!x.fwd).reduce((q,x)=>q+W(x.t),0);
+  // hourly chart at point, by operator
+  const H=Array.from({length:24},()=>new Map());L.forEach(x=>{if(x.tp==null)return;const h=Math.floor(x.tp/60)%24;H[h].set(x.t.op,(H[h].get(x.t.op)||0)+W(x.t))});
+  const hm_=Math.max(1,...H.map(h=>[...h.values()].reduce((p,q)=>p+q,0)));
+  const chart=`<div style="display:grid;grid-template-columns:repeat(24,1fr);gap:2px;align-items:end;height:110px">${H.map((h,i)=>{const tot=[...h.values()].reduce((p,q)=>p+q,0);return `<div title="${String(i).padStart(2,'0')}:00–${String(i).padStart(2,'0')}:59 · ${fmt(tot,1)} trenuri" style="display:flex;flex-direction:column-reverse;height:${tot/hm_*100}%;min-height:1px">${[...h].map(([o,w])=>`<i style="display:block;height:${w/tot*100}%;background:${OPC[o]}"></i>`).join('')}</div>`}).join('')}</div><div style="display:grid;grid-template-columns:repeat(24,1fr);font-size:11px;color:var(--mut);text-align:center">${H.map((_,i)=>`<span>${i%3?'':i}</span>`).join('')}</div>`;
+  const opt=(v,l,c)=>`<option value="${v}" ${c===String(v)?'selected':''}>${esc(l)}</option>`;
+  const groups=groupBy(L,x=>x.t.op).sort((p,q)=>q[1].reduce((r,x)=>r+W(x.t),0)-p[1].reduce((r,x)=>r+W(x.t),0));
+  const row=x=>{const t=x.t,i=TR.indexOf(t),op=OPEN.has(i);const vs=x.sp?s.km/x.sp*60:null;
+    return `<tr class="secrow" data-row="${i}" style="cursor:pointer"><td style="white-space:nowrap">${trLink(t)}<br><span class="small mut">rang ${t.rang??'–'}</span></td><td style="min-width:13em">${esc(ST[t.O].n)} – ${esc(ST[t.D].n)}<br><span class="small mut">${fmt(t.km,1)} km · ${hm(t.dep)}–${hm(t.arr)}</span></td><td style="min-width:8em">spre ${esc(ST[x.to].n)}</td><td class="n">${hm(x.t1)}${x.stopFrom?'':'<br><span class="small mut">'+(x.orig?'pleacă':'trece')+'</span>'}</td><td class="n"><b>${hm(x.tp)}</b>${x.est?'<br><span class="small mut">estimat</span>':''}</td><td class="n">${hm(x.t2)}${x.stopTo?'':'<br><span class="small mut">'+(x.term?'sosește':'trece')+'</span>'}</td><td class="n">${x.sp!=null?fmt(x.sp,x.sp%1?1:0):'–'}</td><td class="n">${vs?fmt(vs,0):'–'}</td><td class="n">${x.v??'–'}</td><td class="n">${x.rst?fmt(x.rst,x.rst%1?1:0):''}</td><td class="n">${t.zile}</td><td style="white-space:nowrap">${regim(t)}</td></tr>`+
+    (op?`<tr><td colspan="12" style="background:var(--soft)"><div class="grid2" style="gap:10px"><div><b>${esc(D.cats[t.cat])} ${esc(t.nr)}</b>, ${esc(D.ops[t.op])}<br>${fmt(t.km,1)} km în ${dur(t.T)} · viteza comercială ${fmt(t.vc,1)} km/h, de mers ${fmt(t.vm,1)} km/h · ${t.stops} opriri, ${fmt(t.dw)} min staționări · rezervă Min rst ${fmt(t.rst,1)} min (${fmt(t.rst/t.run*100,1)}%) · viteza maximă ${t.vmax} km/h<br>La punctul ales: km ${fmt(x.kmA,1)} de la ${esc(ST[t.O].n)}, ${fmt(x.kmA/t.km*100,0)}% din parcurs.<br>Circulă ${t.zile} zile pe an (${daysTxt(t)}); pe luni: ${['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'].map((m,k)=>m+' '+t.luni[k]).join(', ')}.${t.flags.length?'<br><b>Afectat de închideri de linie pentru lucrări.</b>':''}</div><div class="small">${t.note.map(n=>esc(n)).join('<br>')||'fără note'}${t.comp?'<br><span class="mut">'+esc(t.comp)+'</span>':''}<br>Livret: ${esc(t.reg.join(', '))} · <button class="tr-link" data-tr="${i}">mersul complet →</button></div></div></td></tr>`:'')};
+  const th='<thead><tr><th>Tren</th><th>Relația</th><th>Sensul</th><th class="n">Intrarea în secție</th><th class="n">Ora la punctul ales</th><th class="n">Ieșirea din secție</th><th class="n">Timp pe secție (min)</th><th class="n">Viteza pe secție (km/h)</th><th class="n">Vmax livret</th><th class="n">Min rst</th><th class="n">Zile pe an</th><th>Zilele săptămânii</th></tr></thead>';
+  el.innerHTML=`<div class="card" style="margin-top:16px"><h2>${esc(a.n)} – ${esc(b.n)}</h2>
+  <div class="kpi"><div><b>${fmt(s.km,1)} km</b><span>lungimea interstației; punctul ales la ${fmt(SEL.f*s.km,1)} km de ${esc(a.n)}</span></div><div><b>${fmt(wf+wb,1)}</b><span>trenuri pe zi (${$('#fday').selectedOptions[0].text})</span></div><div><b>${fmt(wf,1)} / ${fmt(wb,1)}</b><span>spre ${esc(b.n)} / spre ${esc(a.n)}</span></div><div><b>${all.length}</b><span>trenuri (numere) în livrete, ${opsIn.length} operatori</span></div></div>
+  <p>${[...s.ops].sort((p,q)=>q[1]-p[1]).map(([o,w])=>`<span class="tag" style="border-left:6px solid ${OPC[o]}">${esc(D.ops[o])}: ${fmt(w,1)} pe zi</span>`).join(' ')}</p>
+  <h3>Trenurile la punctul ales, pe ore și operatori</h3>${chart}
+  <div class="filters"><label>Sensul <select id="sfDir">${opt('','ambele sensuri',SF.dir)}${opt('f','spre '+b.n,SF.dir)}${opt('b','spre '+a.n,SF.dir)}</select></label>
+  <label>Operatorul <select id="sfOp">${opt('','toți',SF.op)}${opsIn.map(o=>opt(o,D.ops[o],SF.op)).join('')}</select></label>
+  <label>Categoria <select id="sfCat">${opt('','toate',SF.cat)}${catsIn.map(c=>opt(c,D.cats[c],SF.cat)).join('')}</select></label>
+  <label>Ordonare <select id="sfSort">${opt('pt','ora la punct',SF.sort)}${opt('nr','numărul trenului',SF.sort)}${opt('v','viteza pe secție',SF.sort)}${opt('zile','zile de circulație',SF.sort)}${opt('km','parcursul trenului',SF.sort)}</select></label>
+  <input type="search" id="sfQ" placeholder="tren sau oraș" value="${esc(SF.q)}" style="width:160px">
+  <button class="b" id="sfCsv" type="button">Descarcă CSV</button></div>
+  <p class="small mut">${L.length} trenuri afișate. Atingeți un rând pentru detaliile de circulație ale trenului.</p>
+  ${groups.map(([o,G])=>`<details open style="margin:10px 0"><summary style="cursor:pointer;font-weight:800;font-size:18px;padding:6px 0;border-left:8px solid ${OPC[o]};padding-left:8px">${esc(D.ops[o])} <span class="small mut" style="font-weight:400">· ${G.length} trenuri · ${fmt(G.reduce((r,x)=>r+W(x.t),0),1)} pe zi · ${[...new Set(G.map(x=>D.cats[x.t.cat]))].join(', ')}</span></summary><div class="scroll"><table class="stack" style="font-size:13.5px">${th}<tbody>${G.map(row).join('')}</tbody></table></div></details>`).join('')}</div>`;
+  const re=()=>{secPanel()};
+  $('#sfDir').onchange=e=>{SF.dir=e.target.value;re()};$('#sfOp').onchange=e=>{SF.op=e.target.value;re()};$('#sfCat').onchange=e=>{SF.cat=e.target.value;re()};$('#sfSort').onchange=e=>{SF.sort=e.target.value;re()};
+  $('#sfQ').onchange=e=>{SF.q=e.target.value.trim();re()};
+  $('#sfCsv').onclick=()=>{const rows=[['Operator','Categorie','Tren','Rang','Origine','Destinatie','Km tren','Sens spre','Ora '+a.n+'/'+b.n,'Ora la punct','Ora capat sectie','Timp sectie (min)','Viteza sectie (km/h)','Vmax','Min rst','Zile/an','L','Ma','Mi','J','V','S','D']];
+    L.forEach(x=>{const t=x.t;rows.push([D.ops[t.op],D.cats[t.cat],t.nr,t.rang??'',ST[t.O].n,ST[t.D].n,t.km,ST[x.to].n,hm(x.t1),hm(x.tp),hm(x.t2),x.sp??'',x.sp?(s.km/x.sp*60).toFixed(1):'',x.v??'',x.rst,t.zile,...t.wd])});
+    const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const k=document.createElement('a');k.href=u;k.download=`trenuri_${a.n}_${b.n}.csv`.replace(/\s+/g,'_');k.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+  el.querySelectorAll('tr.secrow').forEach(r=>r.onclick=e=>{if(e.target.closest('[data-tr],[data-st]'))return;const i=+r.dataset.row;OPEN.has(i)?OPEN.delete(i):OPEN.add(i);secPanel()});
+}
+let HI=null;function hiSel(){if(HI)map.removeLayer(HI);if(!SEL)return;const a=ST[SEL.s.a],b=ST[SEL.s.b];HI=L.polyline([[a.la,a.lo],[b.la,b.lo]],{color:'#0d7680',weight:12,opacity:.6,interactive:false}).addTo(map)}
+window._pick=ll=>pickSec(L.latLng(ll));
 function secPop(s,ll){
   const list=[...s.n].sort((x,y)=>{const ix=x.rows.findIndex(r=>r[0]===s.a||r[0]===s.b),iy=y.rows.findIndex(r=>r[0]===s.a||r[0]===s.b);return (x.rows[ix][3]??x.rows[ix][2])-(y.rows[iy][3]??y.rows[iy][2])});
   const html=`<div class="lp"><h3>${esc(ST[s.a].n)} – ${esc(ST[s.b].n)}</h3><p>${fmt(s.km,1)} km · ${fmt(s.w,1)} trenuri pe zi</p><p>${[...s.ops].sort((a,b)=>b[1]-a[1]).map(([o,w])=>`<span class="tag">${esc(D.ops[o])}: ${fmt(w,1)}</span>`).join(' ')}</p><table><tr><th>Tren</th><th>Ora</th><th>Relația</th></tr>${list.map(t=>{const r=t.rows.find(r=>r[0]===s.a||r[0]===s.b);return `<tr><td>${trLink(t)}</td><td>${hm(r[3]??r[2])}</td><td>${esc(ST[t.O].n)} – ${esc(ST[t.D].n)}</td></tr>`}).join('')}</table></div>`;
