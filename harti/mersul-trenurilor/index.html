@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mersul trenurilor de călători 2026–2027</title>
+<meta name="claude:search" content="Aplicație de analiză a mersului trenurilor de călători din România pentru 2026–2027, construită din livretele de mers: hartă a rețelei cu numărul de trenuri pe secții, căutare între stații cu distanțe kilometrice, orarul fiecărui tren și analize pe operatori, categorii, relații și secții.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../vendor/leaflet.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff1ec,#1c1512);--card:light-dark(#fff,#261d19);--ink:light-dark(#1a1817,#f3ebe6);--mut:light-dark(#6b605b,#b5a79f);--line:light-dark(#ead6cf,#3a2e28);--teal:light-dark(#0d7680,#4fb3bb);--claret:light-dark(#990f3d,#e06a8e);--soft:light-dark(#ffe3dc,#2e231f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.08;margin:0 0 .4em}h1{font-size:clamp(28px,4.4vw,46px)}h2{font-size:clamp(22px,3vw,32px)}h3{font-size:18px}
+a{color:var(--teal)}button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}.mut{color:var(--mut)}.small{font-size:13.5px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-weight:600;color:var(--mut);font-size:13px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+header{padding:22px 0 10px}header p{max-width:70ch;margin:.2em 0 0}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0 6px}
+.kpi div{background:var(--card);border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:26px;font-weight:800;line-height:1.1}.kpi span{font-size:13.5px;color:var(--mut)}
+nav{position:sticky;top:0;z-index:1000;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:6px}
+nav a{flex:none;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:500;min-height:44px;display:flex;align-items:center}
+nav a.on{background:var(--ink);color:var(--bg)}
+.filters{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 11px;cursor:pointer;min-height:36px;font-size:14px}
+.chip.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+select,input[type=text],input[type=search]{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;min-height:44px}
+button.b{background:var(--claret);color:#fff;border:0;border-radius:8px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+section.view{display:none;padding:10px 0 40px}section.view.on{display:block}
+.card{background:var(--card);border-radius:12px;padding:16px;margin:12px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:14px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.bar i{display:block;height:14px;background:var(--teal);border-radius:3px}.bar i.c{background:var(--claret)}
+.stk{display:flex;height:14px;border-radius:3px;overflow:hidden}.stk i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;margin:6px 0}.leg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12.5px;background:var(--soft);white-space:nowrap}
+.tr-link{cursor:pointer;color:var(--teal);text-decoration:underline;background:none;border:0;padding:0}
+</style>
+<header class="wrap">
+<h1 id="h1">Mersul trenurilor de călători 2026–2027, pe întreaga rețea</h1>
+<p class="mut">Toate trenurile de călători din livretele de mers ale CNCF „CFR” SA (livretul central și cele opt livrete regionale): toți operatorii, toate categoriile, cu distanțele kilometrice, timpii de mers, rezervele și zilele de circulație. Valabil <span id="per">13.12.2026 – 11.12.2027</span>.</p>
+<div class="kpi" id="kpi"><div><b>…</b><span>se încarcă datele</span></div></div>
+</header>
+<nav><div class="wrap" id="nav"></div></nav>
+<div class="wrap">
+<div class="filters" id="filt">
+<div class="chips" id="fop"></div>
+<div class="chips" id="fcat"></div>
+<label>Ziua <select id="fday"><option value="an">media anului</option><option value="3">miercuri</option><option value="6">sâmbătă</option><option value="7">duminică</option><option value="1">luni</option><option value="5">vineri</option></select></label>
+<label><input type="checkbox" id="freg"> doar trenurile zilnice, tot anul</label>
+</div>
+</div>
+
+<section class="view wrap" id="harta">
+<style>#map{height:min(72vh,640px);border-radius:12px;background:var(--card)}.leaflet-container{font:inherit;background:var(--card)}.lp h3{margin:0 0 4px}.lp{max-height:300px;overflow:auto;font-size:13.5px}.lp table{font-size:13px}</style>
+<div class="grid2" style="grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)">
+<div><div id="map"></div><div class="leg" id="mleg"></div></div>
+<div class="card" id="mside" style="margin:0;max-height:min(72vh,640px);overflow:auto"><h3>Rețeaua în cifre</h3><div id="mstat" class="small"></div><p class="small mut">Atingeți o secție sau o stație de pe hartă pentru trenurile care o parcurg, cu distanța kilometrică.</p></div>
+</div>
+</section>
+
+<section class="view wrap" id="cauta">
+<style>#sform{display:flex;flex-wrap:wrap;gap:8px;align-items:end}#sform label{display:grid;gap:3px;font-size:14px}#sform input{width:min(100%,280px)}</style>
+<h2>Caută tren între două stații</h2>
+<form id="sform"><label>De la<input type="text" id="sA" list="stl" placeholder="ex. București Nord" autocomplete="off"></label><label>La<input type="text" id="sB" list="stl" placeholder="ex. Brașov" autocomplete="off"></label><label>După ora<input type="text" id="sT" value="00:00" style="width:90px"></label><label><span><input type="checkbox" id="sX" checked> și cu o schimbare</span></label><button class="b">Caută</button></form>
+<datalist id="stl"></datalist>
+<p class="small mut">Distanța este cea din livret, între cele două stații, pe traseul trenului. Filtrele de operator, categorie și zi de sus se aplică și aici.</p>
+<div id="sres"></div>
+<h2 style="margin-top:24px">Caută după numărul trenului</h2>
+<form id="nform" style="display:flex;gap:8px"><input type="search" id="nN" placeholder="ex. 1643" style="width:160px"><button class="b">Deschide</button></form>
+</section>
+
+<section class="view wrap" id="tren"><div id="tview"><p class="mut">Alegeți un tren din căutare, de pe hartă sau din tabele.</p></div></section>
+
+<section class="view wrap" id="statii">
+<h2>Stații și halte</h2>
+<form id="stform" style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="stN" list="stl" placeholder="numele stației" style="width:280px"><button class="b">Arată</button></form>
+<div id="stview"></div>
+<div class="card"><h3>Nodurile rețelei: stațiile cu cele mai multe plecări pe zi</h3><div id="topst"></div></div>
+</section>
+
+<section class="view wrap" id="operatori"><h2 id="oph">Operatorii de transport feroviar de călători</h2><div id="opv"></div></section>
+<section class="view wrap" id="categorii"><h2>Categoriile de trenuri</h2><div id="catv"></div></section>
+<section class="view wrap" id="relatii"><h2>Relațiile: legăturile directe dintre orașe</h2><p class="mut">Pentru fiecare pereche de stații-capăt și stații importante deservite direct: trenurile pe zi, operatorii și cel mai rapid tren. Căutați un oraș în listă.</p><input type="search" id="rq" placeholder="filtrează (ex. Iași)" style="width:280px"><div id="relv"></div></section>
+<section class="view wrap" id="analize"><h2>Analize ale rețelei</h2><div id="anv"></div></section>
+
+<section class="view wrap" id="metoda">
+<h2>Sursa datelor, metoda și limitele</h2>
+<div class="grid2">
+<div class="card"><h3>Sursa</h3><p>Datele provin din livretele cu mersul trenurilor de călători 2026–2027 ale CNCF „CFR” SA: livretul central (trenurile InterCity, InterRegio și internaționale) și cele opt livrete regionale (București, Brașov, Cluj, Constanța, Craiova, Galați, Iași, Timișoara). Livretul este documentul de serviciu al administratorului infrastructurii; el dă, pentru fiecare tren, operatorul, categoria și rangul, iar pentru fiecare interstație distanța, viteza maximă, timpul de mers, minutele de rezervă pentru restricții (Min rst), sosirea, oprirea și plecarea.</p>
+<p>Un tren care trece prin mai multe regionale apare în mai multe livrete; segmentele lui au fost unite în stațiile comune, iar repetările eliminate. Au fost păstrate trenurile comerciale (numerele sub 20 000); garniturile goale, trenurile de probă, locomotivele izolate și cele 101 curse auto înlocuitoare au fost excluse.</p></div>
+<div class="card"><h3>Metoda</h3><p><b>Zilele de circulație</b> sunt calculate din notele fiecărui tren („nu circulă în zilele de 6, 7 și sărbători legale”, perioade, date izolate) pe calendarul 13.12.2026 – 11.12.2027, cu sărbătorile legale din România. Ele permit tren-km pe an și trenuri pe zi în media anului sau într-o zi anume a săptămânii.</p>
+<p><b>Viteza comercială</b> = distanța / (sosirea la capăt − plecarea de la origine); <b>viteza de mers</b> = distanța / suma timpilor de mers, fără staționări. <b>Rezerva</b> = suma Min rst din livret, raportată la timpul de mers.</p>
+<p><b>Trenuri pe zi pe o secție</b> = suma, peste trenurile care o parcurg, a ponderii zilelor de circulație (zilele / 364, sau zilele din ziua aleasă / 52).</p></div>
+<div class="card"><h3>Limitele</h3><ul class="small"><li>Notele despre închiderile de linie pentru lucrări nu au date precise și nu sunt scăzute din zilele de circulație; trenurile afectate sunt marcate.</li><li>Notele complexe de calendar sunt interpretate automat; pentru câteva trenuri numărul de zile este aproximativ.</li><li>Pozițiile stațiilor provin din OpenStreetMap și din geometria rețelei; stațiile fără poziție au fost plasate după kilometraj, între vecinii lor. Secțiile sunt desenate ca drepte între stații consecutive.</li><li>Nouă tabele fără antet de tren identificabil au fost ignorate.</li></ul></div>
+<div class="card"><h3>Față de alte aplicații publice</h3><div id="cmp"></div></div>
+</div>
+</section>
+
+<footer class="wrap small mut" style="padding:20px 16px 40px"><a href="../">← Toate hărțile</a> · © Iosif Szentes. Prelucrare: Dr. ing. Iosif Szentes, decembrie 2026, pe baza livretelor de mers 2026–2027 ale CNCF „CFR” SA. Orele sunt cele din livret; pentru călătorie verificați la operator sau pe infofer.ro.</footer>
+
+<script src="../../vendor/leaflet.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(x,d=0)=>x==null||isNaN(x)?'–':Number(x).toLocaleString('ro-RO',{minimumFractionDigits:d,maximumFractionDigits:d});
+const hm=m=>{if(m==null)return '–';m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mi=Math.floor(m%60),s=m%1?':30':'';return String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')+s};
+const dur=m=>{m=Math.round(m);return (m>=60?Math.floor(m/60)+' h ':'')+(m%60)+' min'};
+const OPC=['#7a5195','#0d7680','#c9184a','#ef8a17','#2a9d8f','#577590','#990f3d'];
+const CATC={'InterCity':'#990f3d','InterRegio':'#d1495b','Internațional':'#6a4c93','Regio-Expres':'#ef8a17','Regio':'#0d7680','Regio Metropolitan':'#2a9d8f'};
+const VIEWS=[['harta','Hartă'],['cauta','Caută tren'],['tren','Tren'],['statii','Stații'],['operatori','Operatori'],['categorii','Categorii'],['relatii','Relații'],['analize','Analize'],['metoda','Sursa și metoda']];
+$('#nav').innerHTML=VIEWS.map(([id,t])=>`<a href="#${id}" data-v="${id}">${t}</a>`).join('');
+let D,ST,TR,F={ops:new Set(),cats:new Set(),day:'an',reg:false},map,lay,curTrain=null;
+const isP=r=>r[4]!=null&&r[4]<0;
+const W=t=>F.day==='an'?t.zile/364:t.wd[+F.day-1]/52;
+const ok=t=>(!F.ops.size||F.ops.has(t.op))&&(!F.cats.size||F.cats.has(t.cat))&&(!F.reg||Math.min(...t.wd)>=48)&&W(t)>0;
+async function load(){
+  const k=$('#kpi');
+  const get=async(u,l)=>{const r=await fetch(u);const rd=r.body.getReader();let n=0,ch=[];for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;k.innerHTML=`<div><b>${fmt(n/1e6,1)} MB</b><span>${l}</span></div>`}const buf=await new Blob(ch).arrayBuffer();return JSON.parse(new TextDecoder().decode(buf))};
+  D=await get('data.json','date primite');
+  const R=await get('retea.json','geometria rețelei');
+  ST=D.st.map((s,i)=>({i,n:s[0],tip:s[1],la:s[2],lo:s[3]}));
+  TR=D.tr.map(a=>({nr:a[0],op:a[1],cat:a[2],rang:a[3],km:a[4],dep:a[5],arr:a[6],T:a[7],run:a[8],rst:a[9],dw:a[10],stops:a[11],vc:a[12],vm:a[13],vmax:a[14],zile:a[15],wd:a[16],luni:a[17],note:a[18],comp:a[19],reg:a[20],rows:a[21],flags:a[22]}));
+  TR.forEach(t=>{t.O=t.rows[0][0];t.D=t.rows[t.rows.length-1][0]});
+  $('#stl').innerHTML=[...new Set(ST.map(s=>s.n))].sort((a,b)=>a.localeCompare(b,'ro')).map(n=>`<option value="${esc(n)}">`).join('');
+  $('#fop').innerHTML=D.ops.map((o,i)=>`<button class="chip" data-op="${i}" style="--c:${OPC[i]}">${esc(o)}</button>`).join('');
+  $('#fcat').innerHTML=D.cats.map((c,i)=>`<button class="chip" data-cat="${i}">${esc(c)}</button>`).join('');
+  initMap(R); bind(); route(); render();
+}
+function bind(){
+  $('#fop').onclick=e=>{const b=e.target.closest('[data-op]');if(!b)return;const i=+b.dataset.op;F.ops.has(i)?F.ops.delete(i):F.ops.add(i);b.classList.toggle('on');render()};
+  $('#fcat').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;const i=+b.dataset.cat;F.cats.has(i)?F.cats.delete(i):F.cats.add(i);b.classList.toggle('on');render()};
+  $('#fday').onchange=e=>{F.day=e.target.value;render()};$('#freg').onchange=e=>{F.reg=e.target.checked;render()};
+  $('#sform').onsubmit=e=>{e.preventDefault();search()};
+  $('#nform').onsubmit=e=>{e.preventDefault();const q=$('#nN').value.trim();const t=TR.find(t=>t.nr===q)||TR.find(t=>t.nr.startsWith(q));t?openTrain(t):($('#sres').innerHTML='<p>Trenul nu a fost găsit.</p>')};
+  $('#stform').onsubmit=e=>{e.preventDefault();const s=findSt($('#stN').value);if(s)showStation(s.i,'#stview')};
+  $('#rq').oninput=()=>relations();
+  document.addEventListener('click',e=>{const a=e.target.closest('[data-tr]');if(a){e.preventDefault();openTrain(TR[+a.dataset.tr])}const s=e.target.closest('[data-st]');if(s){e.preventDefault();location.hash='statii';showStation(+s.dataset.st,'#stview')}});
+  addEventListener('hashchange',route);
+}
+function route(){const v=(location.hash||'#harta').slice(1);const id=VIEWS.some(x=>x[0]===v)?v:'harta';document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===id));if(id==='harta'&&map)setTimeout(()=>map.invalidateSize(),50)}
+const findSt=q=>{q=(q||'').trim().toLowerCase();if(!q)return null;const ex=ST.filter(s=>s.n.toLowerCase()===q).sort((a,b)=>(A?A.dep[b.i]-A.dep[a.i]:0));return ex[0]||ST.find(s=>s.n.toLowerCase().startsWith(q))||ST.find(s=>s.n.toLowerCase().includes(q))};
+const trLink=t=>`<button class="tr-link" data-tr="${TR.indexOf(t)}">${esc(D.cats[t.cat].replace('Regio Metropolitan','RM').replace('InterRegio','IR').replace('InterCity','IC').replace('Regio-Expres','R-E').replace('Internațional','INT').replace('Regio','R'))} ${esc(t.nr)}</button>`;
+const stLink=i=>`<a href="#statii" data-st="${i}">${esc(ST[i].n)}</a>`;
+const daysTxt=t=>{const m=Math.min(...t.wd);if(m>=48)return 'zilnic';if(t.wd[5]+t.wd[6]===0&&Math.min(...t.wd.slice(0,5))>=45)return 'în zilele lucrătoare';if(t.zile<120)return t.zile+' zile pe an';return t.zile+' zile pe an'};
+// ---------- agregări
+function agg(){
+  const A={tr:[],sec:new Map(),dep:new Float64Array(ST.length),arr:new Float64Array(ST.length)};
+  for(const t of TR){if(!ok(t))continue;const w=W(t);A.tr.push(t);const R=t.rows;
+    for(let i=1;i<R.length;i++){const a=R[i-1][0],b=R[i][0];const k=a<b?a+'_'+b:b+'_'+a;let s=A.sec.get(k);if(!s){s={a:Math.min(a,b),b:Math.max(a,b),km:R[i][1]-R[i-1][1],w:0,ops:new Map(),cats:new Map(),n:new Set()};A.sec.set(k,s)}s.w+=w;s.ops.set(t.op,(s.ops.get(t.op)||0)+w);s.cats.set(t.cat,(s.cats.get(t.cat)||0)+w);s.n.add(t)}
+    for(let i=0;i<R.length-1;i++)if(!isP(R[i]))A.dep[R[i][0]]+=w;for(let i=1;i<R.length;i++)if(!isP(R[i]))A.arr[R[i][0]]+=w}
+  return A}
+let A;
+function render(){A=agg();kpi();drawMap();mapStats();opView();catView();relations();analyses();topSt();if(curTrain)openTrain(curTrain,true)}
+function kpi(){
+  const tk=A.tr.reduce((s,t)=>s+t.km*t.zile,0),td=A.tr.reduce((s,t)=>s+W(t),0),T=A.tr.reduce((s,t)=>s+t.T*t.zile,0);
+  let km=0;for(const s of A.sec.values())km+=s.km;
+  const ns=new Set();A.tr.forEach(t=>t.rows.forEach(r=>{if(!isP(r))ns.add(r[0])}));
+  const ops=new Set(A.tr.map(t=>t.op));
+  $('#h1').textContent=`${fmt(td)} de trenuri de călători pe zi, ${ops.size} operatori, ${fmt(tk/1e6,1)} milioane tren-km pe an`;
+  $('#kpi').innerHTML=[[fmt(A.tr.length),'trenuri (numere) în livrete'],[fmt(td),'trenuri pe zi, '+($('#fday').selectedOptions[0].text)],[fmt(tk/1e6,1),'milioane tren-km pe an'],[fmt(km),'km de linie deservită'],[fmt(ns.size),'stații și halte cu opriri'],[fmt(tk/T*60,1)+' km/h','viteza comercială medie (ponderată)']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('')}
+// ---------- hartă
+const CL=[[0,'#f2c4b7','sub 4'],[4,'#e7907a','4–8'],[8,'#c9184a','8–16'],[16,'#990f3d','16–32'],[32,'#5c0a26','32–64'],[64,'#1a1817','64 și peste']];
+const col=w=>{let c=CL[0][1];for(const x of CL)if(w>=x[0])c=x[1];return c};
+function initMap(R){
+  map=L.map('map',{preferCanvas:true,zoomSnap:.25}).setView([45.9,25],6.6);
+  L.layerGroup(R.map(([l,p])=>L.polyline(p,{color:'#9b8c86',weight:1,opacity:.45,interactive:false}))).addTo(map);
+  lay=L.layerGroup().addTo(map);
+  $('#mleg').innerHTML='<b class="small">Trenuri pe zi pe secție:</b> '+CL.map(c=>`<span style="--c:${c[1]}">${c[2]}</span>`).join('');
+}
+function drawMap(){
+  lay.clearLayers();const renderer=L.canvas({padding:.3});
+  const S=[...A.sec.values()].sort((a,b)=>a.w-b.w);
+  for(const s of S){const a=ST[s.a],b=ST[s.b];if(a.la==null||b.la==null)continue;
+    L.polyline([[a.la,a.lo],[b.la,b.lo]],{renderer,color:col(s.w),weight:1.5+Math.min(7,Math.sqrt(s.w)*0.9),opacity:.95}).on('click',e=>secPop(s,e.latlng)).addTo(lay)}
+  ST.forEach((s,i)=>{const d=A.dep[i];if(s.la==null||d<20)return;L.circleMarker([s.la,s.lo],{renderer,radius:2+Math.sqrt(d)/3,color:'#1a1817',weight:1,fillColor:'#fff',fillOpacity:1}).on('click',e=>stPop(i,e.latlng)).addTo(lay)})}
+function secPop(s,ll){
+  const list=[...s.n].sort((x,y)=>{const ix=x.rows.findIndex(r=>r[0]===s.a||r[0]===s.b),iy=y.rows.findIndex(r=>r[0]===s.a||r[0]===s.b);return (x.rows[ix][3]??x.rows[ix][2])-(y.rows[iy][3]??y.rows[iy][2])});
+  const html=`<div class="lp"><h3>${esc(ST[s.a].n)} – ${esc(ST[s.b].n)}</h3><p>${fmt(s.km,1)} km · ${fmt(s.w,1)} trenuri pe zi</p><p>${[...s.ops].sort((a,b)=>b[1]-a[1]).map(([o,w])=>`<span class="tag">${esc(D.ops[o])}: ${fmt(w,1)}</span>`).join(' ')}</p><table><tr><th>Tren</th><th>Ora</th><th>Relația</th></tr>${list.map(t=>{const r=t.rows.find(r=>r[0]===s.a||r[0]===s.b);return `<tr><td>${trLink(t)}</td><td>${hm(r[3]??r[2])}</td><td>${esc(ST[t.O].n)} – ${esc(ST[t.D].n)}</td></tr>`}).join('')}</table></div>`;
+  L.popup({maxWidth:420}).setLatLng(ll).setContent(html).openOn(map);
+  $('#mside').innerHTML=html}
+function stPop(i,ll){L.popup({maxWidth:360}).setLatLng(ll).setContent(`<div class="lp"><h3>${esc(ST[i].n)}</h3><p>${fmt(A.dep[i],1)} plecări pe zi</p><a href="#statii" data-st="${i}">Plecările și sosirile</a></div>`).openOn(map);showStation(i,'#mside')}
+function mapStats(){
+  const cls=CL.map(()=>0);let tot=0;for(const s of A.sec.values()){let k=0;CL.forEach((c,j)=>{if(s.w>=c[0])k=j});cls[k]+=s.km;tot+=s.km}
+  const mx=Math.max(...cls);
+  $('#mstat').innerHTML=`<p>${fmt(tot)} km de linii cu trenuri de călători, după numărul de trenuri pe zi:</p>`+CL.map((c,j)=>`<div class="bar"><span>${c[2]} trenuri</span><i style="width:${cls[j]/mx*100}%;background:${c[1]}"></i><span>${fmt(cls[j])} km</span></div>`).join('')}
+// ---------- tren
+document.addEventListener('change',e=>{if(e.target.id==='saT'){window._sa=e.target.checked;openTrain(curTrain,true)}});
+function openTrain(t,keep){curTrain=t;if(!keep)location.hash='tren';
+  const showAll=window._sa||false;const R=t.rows.filter(r=>showAll||r[4]!==-2),w=t.wd,mx=Math.max(...t.luni,1);const nInf=t.rows.length-t.rows.filter(r=>r[4]!==-2).length;
+  let rows='';R.forEach((r,i)=>{const pass=isP(r);const d=i?r[1]-R[i-1][1]:null;
+    rows+=`<tr${pass?' class="mut"':''}><td class="n">${fmt(r[1],1)}</td><td class="n">${d==null?'':fmt(d,1)}</td><td>${stLink(r[0])}${pass?` <span class="small">(${r[4]===-2?'trece, oră estimată':'trece'})</span>`:''}</td><td class="n">${i?hm(r[2]):''}</td><td class="n">${pass||i===0||i===R.length-1?'':fmt(r[4],r[4]%1?1:0)}</td><td class="n">${i<R.length-1&&!pass?hm(r[3]):(pass?hm(r[3]):'')}</td><td class="n">${i?fmt(r[5],r[5]%1?1:0):''}</td><td class="n">${r[6]?fmt(r[6],r[6]%1?1:0):''}</td><td class="n">${r[7]??''}</td></tr>`});
+  $('#tview').innerHTML=`<h2>${esc(D.cats[t.cat])} ${esc(t.nr)}: ${esc(ST[t.O].n)} – ${esc(ST[t.D].n)}</h2>
+  <div class="kpi"><div><b>${esc(D.ops[t.op])}</b><span>operatorul · rang ${t.rang??'–'}</span></div><div><b>${fmt(t.km,1)} km</b><span>distanța</span></div><div><b>${hm(t.dep)} – ${hm(t.arr)}</b><span>${dur(t.T)} pe drum</span></div><div><b>${fmt(t.vc,1)} km/h</b><span>viteza comercială (de mers: ${fmt(t.vm,1)})</span></div><div><b>${t.stops}</b><span>opriri intermediare, ${fmt(t.dw)} min staționări</span></div><div><b>${fmt(t.rst,1)} min</b><span>rezervă Min rst (${fmt(t.rst/t.run*100,1)}% din mers)</span></div><div><b>${t.zile}</b><span>zile de circulație pe an (${daysTxt(t)})</span></div></div>
+  <div class="grid2"><div class="card"><h3>Zilele săptămânii</h3>${['luni','marți','miercuri','joi','vineri','sâmbătă','duminică'].map((d,i)=>`<div class="bar"><span>${d}</span><i style="width:${w[i]/52*100}%"></i><span>${w[i]}</span></div>`).join('')}</div>
+  <div class="card"><h3>Lunile (zile de circulație)</h3>${['ian','feb','mar','apr','mai','iun','iul','aug','sep','oct','nov','dec'].map((m,i)=>`<div class="bar"><span>${m}</span><i class="c" style="width:${t.luni[i]/31*100}%"></i><span>${t.luni[i]}</span></div>`).join('')}</div></div>
+  ${t.note.length?`<div class="card"><h3>Notele din livret</h3>${t.note.map(n=>`<p class="small">${esc(n)}</p>`).join('')}${t.flags.length?'<p class="small"><b>Atenție:</b> trenul este afectat de închideri de linie pentru lucrări; zilele nu sunt scăzute.</p>':''}</div>`:''}
+  ${t.comp?`<p class="small mut">${esc(t.comp)}</p>`:''}
+  <div class="card scroll"><h3>Mersul trenului, cu distanțele kilometrice</h3>${nInf?`<p class="small"><label><input type="checkbox" id="saT" ${showAll?'checked':''}> arată și cele ${nInf} puncte de trecere nelistate în livretul acestui tren, deduse din livretele celorlalte trenuri (oră de trecere estimată)</label></p>`:''}<table><thead><tr><th class="n">Km</th><th class="n">Distanța de la stația anterioară (km)</th><th>Stația</th><th class="n">Sosire</th><th class="n">Oprire (min)</th><th class="n">Plecare</th><th class="n">Timp de mers (min)</th><th class="n">Min rst</th><th class="n">Viteza maximă (km/h)</th></tr></thead><tbody>${rows}</tbody></table><p class="small mut">Sursa: livretul ${esc(t.reg.join(', '))}. „Trece” = trenul nu oprește; ora este cea de trecere.</p></div>`}
+// ---------- căutare
+function search(){
+  const a=findSt($('#sA').value),b=findSt($('#sB').value);const el=$('#sres');
+  if(!a||!b){el.innerHTML='<p>Alegeți ambele stații din listă.</p>';return}
+  const [hh,mm]=($('#sT').value||'0:0').split(':').map(Number);const t0=(hh||0)*60+(mm||0);
+  const direct=[];const fromA=[];
+  for(const t of TR){if(!ok(t))continue;const R=t.rows;const ia=R.findIndex((r,i)=>r[0]===a.i&&!isP(r)&&i<R.length-1);if(ia<0)continue;const pa=R[ia][3];
+    const ib=R.findIndex((r,i)=>i>ia&&r[0]===b.i&&!isP(r));
+    if(ib>0)direct.push({t,ia,ib});else fromA.push({t,ia})}
+  const res=direct.map(({t,ia,ib})=>({legs:[{t,ia,ib}],dep:t.rows[ia][3],arr:t.rows[ib][2],km:t.rows[ib][1]-t.rows[ia][1]}));
+  if($('#sX').checked&&res.length<12){
+    const toB=[];for(const t of TR){if(!ok(t))continue;const R=t.rows;const ib=R.findIndex((r,i)=>i>0&&r[0]===b.i&&!isP(r));if(ib>0)toB.push({t,ib})}
+    for(const x of fromA){const R=x.t.rows;for(let i=x.ia+1;i<R.length;i++){if(isP(R[i]))continue;const st=R[i][0],ar=R[i][2];
+      for(const y of toB){if(y.t===x.t)continue;const Q=y.t.rows;const j=Q.findIndex((r,k)=>k<y.ib&&r[0]===st&&!isP(r));if(j<0)continue;const dp=Q[j][3];const wait=((dp-ar)%1440+1440)%1440;if(wait<5||wait>150)continue;
+        res.push({legs:[{t:x.t,ia:x.ia,ib:i},{t:y.t,ia:j,ib:y.ib}],dep:R[x.ia][3],arr:Q[y.ib][2],km:(R[i][1]-R[x.ia][1])+(Q[y.ib][1]-Q[j][1]),ch:st})}}}}
+  const durOf=r=>((r.arr-r.dep)%1440+1440)%1440;
+  const best=new Map();for(const r of res){const k=r.legs.map(l=>l.t.nr).join('+');const d=durOf(r);if(!best.has(r.dep+'|'+r.arr)||durOf(best.get(r.dep+'|'+r.arr))>d)best.set(r.dep+'|'+r.arr,r)}
+  let L2=[...best.values()].filter(r=>r.legs.length===1||!best.has(r.dep+'|direct'));
+  L2=L2.filter(r=>r.legs.length===1||!L2.some(q=>q.legs.length===1&&q.dep>=r.dep&&durOf(q)+q.dep<=durOf(r)+r.dep));
+  L2.sort((x,y)=>((x.dep-t0+1440)%1440)-((y.dep-t0+1440)%1440));L2=L2.slice(0,40);
+  if(!L2.length){el.innerHTML='<p>Nu există legături cu filtrele alese.</p>';return}
+  const kmd=res.length?Math.min(...res.filter(r=>r.legs.length===1).map(r=>r.km).concat([Infinity])):null;
+  el.innerHTML=`<p><b>${esc(a.n)} – ${esc(b.n)}</b>: ${direct.length} trenuri directe${kmd&&kmd<Infinity?`, distanța ${fmt(kmd,1)} km pe traseul cel mai scurt al trenurilor directe`:''}.</p><div class="scroll"><table class="stack"><thead><tr><th>Plecare</th><th>Sosire</th><th>Durata</th><th class="n">Distanța (km)</th><th class="n">Viteza (km/h)</th><th>Trenuri</th><th>Operator</th><th>Circulă</th></tr></thead><tbody>${L2.map(r=>{const d=durOf(r);return `<tr><td class="n">${hm(r.dep)}</td><td class="n">${hm(r.arr)}</td><td>${dur(d)}</td><td class="n">${fmt(r.km,1)}</td><td class="n">${fmt(r.km/d*60,1)}</td><td>${r.legs.map(l=>trLink(l.t)).join(' → ')}${r.ch!=null?`<br><span class="small mut">schimbare în ${esc(ST[r.ch].n)}</span>`:''}</td><td>${r.legs.map(l=>esc(D.ops[l.t.op])).join(' / ')}</td><td class="small">${r.legs.map(l=>daysTxt(l.t)).join(' / ')}</td></tr>`}).join('')}</tbody></table></div>`}
+// ---------- stații
+function showStation(i,target){
+  const dep=[],arr=[];for(const t of TR){if(!ok(t))continue;const R=t.rows;R.forEach((r,k)=>{if(r[0]!==i||isP(r))return;if(k<R.length-1)dep.push({t,r,k});if(k>0)arr.push({t,r,k})})}
+  dep.sort((x,y)=>x.r[3]-y.r[3]);arr.sort((x,y)=>x.r[2]-y.r[2]);
+  const ops=new Map();dep.forEach(x=>ops.set(x.t.op,(ops.get(x.t.op)||0)+W(x.t)));
+  const tb=(L,isDep)=>`<div class="scroll"><table class="stack"><thead><tr><th>Ora</th><th>Tren</th><th>${isDep?'Spre':'De la'}</th><th class="n">Km până la capăt</th><th>Operator</th><th>Circulă</th></tr></thead><tbody>${L.map(({t,r})=>`<tr><td class="n">${hm(isDep?r[3]:r[2])}</td><td>${trLink(t)}</td><td>${esc(ST[isDep?t.D:t.O].n)}</td><td class="n">${fmt(isDep?t.km-r[1]:r[1],1)}</td><td>${esc(D.ops[t.op])}</td><td class="small">${daysTxt(t)}</td></tr>`).join('')}</tbody></table></div>`;
+  $(target).innerHTML=`<h3>${esc(ST[i].n)} <span class="tag">${esc(ST[i].tip)}</span></h3><p>${fmt(A.dep[i],1)} plecări și ${fmt(A.arr[i],1)} sosiri pe zi. ${[...ops].sort((a,b)=>b[1]-a[1]).map(([o,w])=>`<span class="tag">${esc(D.ops[o])}: ${fmt(w,1)}</span>`).join(' ')}</p><h3>Plecări</h3>${tb(dep,true)}<h3>Sosiri</h3>${tb(arr,false)}`}
+function topSt(){const L=ST.map(s=>[s.i,A.dep[s.i]]).sort((a,b)=>b[1]-a[1]).slice(0,25);const mx=L[0][1]||1;$('#topst').innerHTML=L.map(([i,d])=>`<div class="bar"><span>${stLink(i)}</span><i style="width:${d/mx*100}%"></i><span>${fmt(d,1)}</span></div>`).join('')}
+// ---------- operatori și categorii
+function table(groups,label,colors){
+  const tot={tk:0,td:0};const rows=groups.map(([k,L])=>{const tk=L.reduce((s,t)=>s+t.km*t.zile,0),td=L.reduce((s,t)=>s+W(t),0),T=L.reduce((s,t)=>s+t.T*t.zile,0),run=L.reduce((s,t)=>s+t.run*t.zile,0),rst=L.reduce((s,t)=>s+t.rst*t.zile,0),dw=L.reduce((s,t)=>s+t.dw*t.zile,0),st=L.reduce((s,t)=>s+t.stops*t.zile,0);tot.tk+=tk;tot.td+=td;
+    return {k,n:L.length,tk,td,vc:tk/T*60,vm:tk/run*60,km:tk/L.reduce((s,t)=>s+t.zile,0),stp:st/tk*100,rst:rst/run*100,dw:dw/T*100,vmax:Math.max(...L.map(t=>t.vmax))}}).sort((a,b)=>b.tk-a.tk);
+  const mx=Math.max(...rows.map(r=>r.tk));
+  return `<div class="card">${rows.map(r=>`<div class="bar"><span>${esc(label(r.k))}</span><i style="width:${r.tk/mx*100}%;background:${colors(r.k)}"></i><span>${fmt(r.tk/1e6,2)} mil. tren-km · ${fmt(r.tk/tot.tk*100,1)}%</span></div>`).join('')}</div>
+  <div class="card scroll"><table class="stack"><thead><tr><th></th><th class="n">Trenuri (numere)</th><th class="n">Trenuri pe zi</th><th class="n">Tren-km pe an (mil.)</th><th class="n">Parcursul mediu (km)</th><th class="n">Viteza comercială (km/h)</th><th class="n">Viteza de mers (km/h)</th><th class="n">Opriri la 100 km</th><th class="n">Staționări (% din durată)</th><th class="n">Rezerva Min rst (% din mers)</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(label(r.k))}</b></td><td class="n">${fmt(r.n)}</td><td class="n">${fmt(r.td,1)}</td><td class="n">${fmt(r.tk/1e6,2)}</td><td class="n">${fmt(r.km)}</td><td class="n">${fmt(r.vc,1)}</td><td class="n">${fmt(r.vm,1)}</td><td class="n">${fmt(r.stp,1)}</td><td class="n">${fmt(r.dw,1)}</td><td class="n">${fmt(r.rst,1)}</td></tr>`).join('')}</tbody></table></div>`}
+const groupBy=(L,f)=>{const m=new Map();L.forEach(t=>{const k=f(t);m.has(k)||m.set(k,[]);m.get(k).push(t)});return [...m]};
+function opView(){
+  const G=groupBy(A.tr,t=>t.op);
+  let mix='';for(const [o,L] of G.sort((a,b)=>b[1].length-a[1].length)){const c=groupBy(L,t=>t.cat);const tk=L.reduce((s,t)=>s+t.km*t.zile,0);mix+=`<div class="bar"><span>${esc(D.ops[o])}</span><div class="stk">${c.map(([k,M])=>`<i title="${esc(D.cats[k])}" style="width:${M.reduce((s,t)=>s+t.km*t.zile,0)/tk*100}%;background:${CATC[D.cats[k]]||'#999'}"></i>`).join('')}</div><span></span></div>`}
+  const reg=groupBy(A.tr,t=>t.op);
+  $('#opv').innerHTML=table(G,k=>D.ops[k],k=>OPC[k])+`<div class="card"><h3>Structura pe categorii a tren-km ale fiecărui operator</h3><div class="leg">${D.cats.map(c=>`<span style="--c:${CATC[c]}">${esc(c)}</span>`).join('')}</div>${mix}</div>`+
+  `<div class="card scroll"><h3>Liniile pe care concurează operatorii</h3>${compet()}</div>`}
+function catView(){$('#catv').innerHTML=table(groupBy(A.tr,t=>t.cat),k=>D.cats[k],k=>CATC[D.cats[k]]||'#999')+speedDist()}
+function compet(){const L=[...A.sec.values()].filter(s=>s.ops.size>=2);let km=0,km3=0;L.forEach(s=>{km+=s.km;if(s.ops.size>=3)km3+=s.km});
+  const tot=[...A.sec.values()].reduce((a,s)=>a+s.km,0);
+  const byOp=new Map();for(const s of A.sec.values())for(const o of s.ops.keys())byOp.set(o,(byOp.get(o)||0)+s.km);
+  return `<p>${fmt(km)} km (${fmt(km/tot*100,1)}% din rețeaua deservită) sunt parcurși de trenurile a cel puțin doi operatori, iar ${fmt(km3)} km de cel puțin trei.</p><table class="stack"><thead><tr><th>Operator</th><th class="n">Km de linie pe care circulă</th><th class="n">% din rețeaua deservită</th></tr></thead><tbody>${[...byOp].sort((a,b)=>b[1]-a[1]).map(([o,k])=>`<tr><td>${esc(D.ops[o])}</td><td class="n">${fmt(k)}</td><td class="n">${fmt(k/tot*100,1)}</td></tr>`).join('')}</tbody></table>`}
+const q=(a,p)=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*(s.length-1)+.5))]};
+function speedDist(){const G=groupBy(A.tr,t=>t.cat);return `<div class="card"><h3>Distribuția vitezei comerciale pe categorii (km/h)</h3><p class="small mut">Bara: de la percentila 10 la percentila 90; linia: mediana.</p>${G.map(([k,L])=>{const v=L.map(t=>t.vc).filter(x=>x);const p1=q(v,.1),p5=q(v,.5),p9=q(v,.9);return `<div class="bar"><span>${esc(D.cats[k])}</span><div style="position:relative;height:14px"><i style="position:absolute;left:${p1/130*100}%;width:${(p9-p1)/130*100}%;background:${CATC[D.cats[k]]}"></i><b style="position:absolute;left:${p5/130*100}%;top:-3px;width:3px;height:20px;background:var(--ink)"></b></div><span>${fmt(p1)}–${fmt(p9)}, mediana ${fmt(p5)}</span></div>`}).join('')}<p class="small mut">Scala: 0–130 km/h.</p></div>`}
+// ---------- relații
+function relations(){
+  const big=new Set();const m=new Map();
+  ST.forEach(s=>{if(A.dep[s.i]>=30)big.add(s.i)});
+  for(const t of A.tr){const stops=t.rows.filter((r,i)=>(i===0||i===t.rows.length-1||big.has(r[0]))&&!isP(r));
+    for(let i=0;i<stops.length;i++)for(let j=i+1;j<stops.length;j++){const a=stops[i],b=stops[j];if(a[0]===b[0])continue;const k=a[0]<b[0]?a[0]+'_'+b[0]:b[0]+'_'+a[0];let x=m.get(k);if(!x){x={a:Math.min(a[0],b[0]),b:Math.max(a[0],b[0]),w:0,ops:new Set(),best:null,km:b[1]-a[1]};m.set(k,x)}
+      x.w+=W(t);x.ops.add(t.op);const d=((b[2]-a[3])%1440+1440)%1440;if(!x.best||d<x.best.d)x.best={d,t,km:b[1]-a[1]}}}
+  const f=($('#rq').value||'').toLowerCase();
+  let L=[...m.values()].filter(x=>x.w>=0.5&&(!f||(ST[x.a].n+' '+ST[x.b].n).toLowerCase().includes(f))).sort((a,b)=>b.w-a.w).slice(0,150);
+  $('#relv').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Relația</th><th class="n">Trenuri directe pe zi (ambele sensuri)</th><th>Operatori</th><th class="n">Distanța (km)</th><th>Cel mai rapid</th><th class="n">Durata</th><th class="n">Viteza (km/h)</th></tr></thead><tbody>${L.map(x=>`<tr><td>${stLink(x.a)} – ${stLink(x.b)}</td><td class="n">${fmt(x.w,1)}</td><td class="small">${[...x.ops].map(o=>esc(D.ops[o])).join(', ')}</td><td class="n">${fmt(x.best.km,1)}</td><td>${trLink(x.best.t)}</td><td class="n">${dur(x.best.d)}</td><td class="n">${fmt(x.best.km/x.best.d*60,1)}</td></tr>`).join('')}</tbody></table></div><p class="small mut">Sunt afișate primele 150 de relații după numărul de trenuri; stațiile luate în calcul sunt capetele trenurilor și stațiile cu cel puțin 30 de plecări pe zi.</p>`}
+// ---------- analize
+function analyses(){
+  const hours=Array.from({length:24},()=>new Map());A.tr.forEach(t=>{const h=Math.floor(((t.dep%1440)+1440)%1440/60);hours[h].set(t.cat,(hours[h].get(t.cat)||0)+W(t))});
+  const hm_=Math.max(...hours.map(h=>[...h.values()].reduce((a,b)=>a+b,0)));
+  const months=Array(12).fill(0);A.tr.forEach(t=>t.luni.forEach((d,i)=>months[i]+=d*t.km));const mm=Math.max(...months);
+  const wdk=Array(7).fill(0);A.tr.forEach(t=>t.wd.forEach((d,i)=>wdk[i]+=d/52));const wm=Math.max(...wdk);
+  const cal={zilnic:0,lucr:0,wk:0,sez:0,alt:0};A.tr.forEach(t=>{const m=Math.min(...t.wd);if(m>=48)cal.zilnic++;else if(t.wd[5]+t.wd[6]===0)cal.lucr++;else if(t.wd.slice(0,4).every(x=>x===0))cal.wk++;else if(t.zile<180)cal.sez++;else cal.alt++});
+  const slow=[...A.tr].filter(t=>t.km>=30).sort((a,b)=>a.vc-b.vc).slice(0,10),fast=[...A.tr].filter(t=>t.km>=30).sort((a,b)=>b.vc-a.vc).slice(0,10);
+  const long=[...A.tr].sort((a,b)=>b.km-a.km).slice(0,10);
+  const rstz=A.tr.filter(t=>t.rst===0).length;
+  const spacing=groupBy(A.tr,t=>t.cat).map(([k,L])=>[k,L.reduce((s,t)=>s+t.km,0)/L.reduce((s,t)=>s+t.stops+1,0)]);
+  const lt=t=>`<tr><td>${trLink(t)}</td><td>${esc(ST[t.O].n)} – ${esc(ST[t.D].n)}</td><td>${esc(D.ops[t.op])}</td><td class="n">${fmt(t.km,1)}</td><td class="n">${dur(t.T)}</td><td class="n">${fmt(t.vc,1)}</td></tr>`;
+  const th='<thead><tr><th>Tren</th><th>Relația</th><th>Operator</th><th class="n">Km</th><th class="n">Durata</th><th class="n">km/h</th></tr></thead>';
+  $('#anv').innerHTML=`<div class="grid2">
+  <div class="card"><h3>Plecările de la stația de origine, pe ore</h3><div class="leg">${D.cats.map(c=>`<span style="--c:${CATC[c]}">${esc(c)}</span>`).join('')}</div>${hours.map((h,i)=>{const s=[...h.values()].reduce((a,b)=>a+b,0);return `<div class="bar" style="grid-template-columns:3em minmax(0,1fr) 3em"><span>${String(i).padStart(2,'0')}</span><div class="stk" style="width:${s/hm_*100}%">${[...h].map(([k,w])=>`<i style="width:${w/s*100}%;background:${CATC[D.cats[k]]}"></i>`).join('')}</div><span>${fmt(s,1)}</span></div>`}).join('')}</div>
+  <div class="card"><h3>Tren-km pe luni: variația sezonieră</h3>${['ianuarie','februarie','martie','aprilie','mai','iunie','iulie','august','septembrie','octombrie','noiembrie','decembrie'].map((m,i)=>`<div class="bar"><span>${m}</span><i style="width:${months[i]/mm*100}%"></i><span>${fmt(months[i]/1e6,2)} mil.</span></div>`).join('')}
+  <h3 style="margin-top:14px">Trenuri pe zile ale săptămânii</h3>${['luni','marți','miercuri','joi','vineri','sâmbătă','duminică'].map((d,i)=>`<div class="bar"><span>${d}</span><i class="c" style="width:${wdk[i]/wm*100}%"></i><span>${fmt(wdk[i])}</span></div>`).join('')}</div>
+  <div class="card"><h3>Regimul de circulație al trenurilor</h3>${[['zilnic, tot anul',cal.zilnic],['numai în zilele lucrătoare',cal.lucr],['numai la sfârșit de săptămână',cal.wk],['sezoniere sau limitate (sub 180 de zile)',cal.sez],['alte regimuri',cal.alt]].map(([l,n])=>`<div class="bar"><span>${l}</span><i style="width:${n/A.tr.length*100}%"></i><span>${n}</span></div>`).join('')}<p class="small mut">${A.tr.filter(t=>t.flags.length).length} trenuri au note despre închideri de linie pentru lucrări.</p></div>
+  <div class="card"><h3>Distanța medie dintre opriri</h3>${spacing.map(([k,v])=>`<div class="bar"><span>${esc(D.cats[k])}</span><i style="width:${v/Math.max(...spacing.map(x=>x[1]))*100}%;background:${CATC[D.cats[k]]}"></i><span>${fmt(v,1)} km</span></div>`).join('')}<p class="small mut">${rstz} trenuri nu au nicio rezervă Min rst în livret.</p></div>
+  </div>
+  <div class="card scroll"><h3>Cele mai lente trenuri (peste 30 km)</h3><table class="stack">${th}<tbody>${slow.map(lt).join('')}</tbody></table></div>
+  <div class="card scroll"><h3>Cele mai rapide trenuri</h3><table class="stack">${th}<tbody>${fast.map(lt).join('')}</tbody></table></div>
+  <div class="card scroll"><h3>Cele mai lungi parcursuri</h3><table class="stack">${th}<tbody>${long.map(lt).join('')}</tbody></table></div>
+  <div class="card scroll"><h3>Secțiile cele mai circulate</h3>${topSec()}</div>
+  <div class="card scroll"><h3>Rezerva de timp (Min rst) pe regionale</h3>${rstReg()}</div>`}
+function topSec(){const L=[...A.sec.values()].sort((a,b)=>b.w-a.w).slice(0,20);return `<table class="stack"><thead><tr><th>Interstația</th><th class="n">Km</th><th class="n">Trenuri pe zi</th><th>Operatori</th></tr></thead><tbody>${L.map(s=>`<tr><td>${stLink(s.a)} – ${stLink(s.b)}</td><td class="n">${fmt(s.km,1)}</td><td class="n">${fmt(s.w,1)}</td><td class="small">${[...s.ops].sort((a,b)=>b[1]-a[1]).map(([o,w])=>esc(D.ops[o])+' '+fmt(w,1)).join(', ')}</td></tr>`).join('')}</tbody></table>`}
+function rstReg(){const G=groupBy(A.tr,t=>t.reg.length>1?'mai multe livrete':t.reg[0]);const R=G.map(([k,L])=>[k,L.length,L.reduce((s,t)=>s+t.rst*t.zile,0)/L.reduce((s,t)=>s+t.run*t.zile,0)*100,L.reduce((s,t)=>s+t.rst*t.zile,0)/L.reduce((s,t)=>s+t.km*t.zile,0)*100]).sort((a,b)=>b[2]-a[2]);
+  return `<table class="stack"><thead><tr><th>Livretul</th><th class="n">Trenuri</th><th class="n">Min rst (% din timpul de mers)</th><th class="n">Min rst la 100 km</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${r[1]}</td><td class="n">${fmt(r[2],1)}</td><td class="n">${fmt(r[3],2)}</td></tr>`).join('')}</tbody></table>`}
+$('#cmp').innerHTML=`<table class="stack"><thead><tr><th></th><th>Aplicația MVI (Covăsnianu)</th><th>Aplicația de față</th></tr></thead><tbody>${[
+['Sursa','mersul trenurilor public (PDF), extras automat','livretele de mers ale administratorului infrastructurii (documentul de serviciu)'],
+['Operatorul','dedus din plaja numerelor de tren','luat direct din livret, pentru fiecare tren'],
+['Trenurile internaționale','neincluse','incluse'],
+['Distanțele kilometrice','–','pe fiecare interstație și cumulat, în căutare, în orar și pe hartă'],
+['Timpi de mers, rezerve, viteze maxime','–','pe fiecare interstație (timp de mers, Min rst, viteză maximă)'],
+['Zilele de circulație','filtrul „zilnic, tot anul”','numărul de zile pe an, zilele săptămânii și lunile, din notele livretului'],
+['Indicatori','trenuri pe secție, plecări din stații','trenuri pe zi, tren-km pe an, viteze comerciale și de mers, opriri, staționări, rezerve, concurență, relații, sezonalitate, pe operatori și categorii'],
+['Filtre','zilnic / tot anul','operator, categorie, zi a săptămânii, regim zilnic, aplicate în toate analizele']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>`;
+load().catch(e=>{$('#kpi').innerHTML='<div><b>Eroare</b><span>'+esc(e.message)+'</span></div>'});
+}
+</script>
+</body>
+</html>
