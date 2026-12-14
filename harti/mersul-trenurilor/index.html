@@ -94,7 +94,7 @@ section.view{display:none;padding:10px 0 40px}section.view.on{display:block}
 
 <section class="view wrap" id="operatori"><h2 id="oph">Operatorii de transport feroviar de călători</h2><div id="opv"></div></section>
 <section class="view wrap" id="categorii"><h2>Categoriile de trenuri</h2><div id="catv"></div></section>
-<section class="view wrap" id="relatii"><h2>Relațiile: legăturile directe dintre orașe</h2><p class="mut">Pentru fiecare pereche de stații-capăt și stații importante deservite direct: trenurile pe zi, operatorii și cel mai rapid tren. Căutați un oraș în listă.</p><input type="search" id="rq" placeholder="filtrează (ex. Iași)" style="width:280px"><div id="relv"></div></section>
+<section class="view wrap" id="relatii"><h2>Relațiile: legăturile directe dintre orașe</h2><p class="mut">Tabelul arată perechile de stații legate prin trenuri directe (fără schimbare): numărul de trenuri pe zi în ambele sensuri, operatorii, distanța și cel mai rapid tren. Scrieți un oraș („Iasi”) pentru toate relațiile lui, sau două stații despărțite prin cratimă („Brasov - Siculeni”) pentru lista tuturor trenurilor directe dintre ele. Diacriticele nu sunt necesare.</p><input type="search" id="rq" placeholder="ex. Iasi sau Brasov - Siculeni" style="width:320px"><div id="relv"></div></section>
 <section class="view wrap" id="analize"><h2>Analize ale rețelei</h2><div id="anv"></div></section>
 
 <section class="view wrap" id="metoda">
@@ -152,6 +152,7 @@ function bind(){
   addEventListener('hashchange',route);
 }
 function route(){const v=(location.hash||'#harta').slice(1);const id=VIEWS.some(x=>x[0]===v)?v:'harta';document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id===id));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===id));if(id==='harta'&&map)setTimeout(()=>map.invalidateSize(),50)}
+const nrm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 const findSt=q=>{q=(q||'').trim().toLowerCase();if(!q)return null;const ex=ST.filter(s=>s.n.toLowerCase()===q).sort((a,b)=>(A?A.dep[b.i]-A.dep[a.i]:0));return ex[0]||ST.find(s=>s.n.toLowerCase().startsWith(q))||ST.find(s=>s.n.toLowerCase().includes(q))};
 const trLink=t=>`<button class="tr-link" data-tr="${TR.indexOf(t)}">${esc(D.cats[t.cat].replace('Regio Metropolitan','RM').replace('InterRegio','IR').replace('InterCity','IC').replace('Regio-Expres','R-E').replace('Internațional','INT').replace('Regio','R'))} ${esc(t.nr)}</button>`;
 const stLink=i=>`<a href="#statii" data-st="${i}">${esc(ST[i].n)}</a>`;
@@ -331,9 +332,21 @@ function relations(){
   for(const t of A.tr){const stops=t.rows.filter((r,i)=>(i===0||i===t.rows.length-1||big.has(r[0]))&&!isP(r));
     for(let i=0;i<stops.length;i++)for(let j=i+1;j<stops.length;j++){const a=stops[i],b=stops[j];if(a[0]===b[0])continue;const k=a[0]<b[0]?a[0]+'_'+b[0]:b[0]+'_'+a[0];let x=m.get(k);if(!x){x={a:Math.min(a[0],b[0]),b:Math.max(a[0],b[0]),w:0,ops:new Set(),best:null,km:b[1]-a[1]};m.set(k,x)}
       x.w+=W(t);x.ops.add(t.op);const d=((b[2]-a[3])%1440+1440)%1440;if(!x.best||d<x.best.d)x.best={d,t,km:b[1]-a[1]}}}
-  const f=($('#rq').value||'').toLowerCase();
-  let L=[...m.values()].filter(x=>x.w>=0.5&&(!f||(ST[x.a].n+' '+ST[x.b].n).toLowerCase().includes(f))).sort((a,b)=>b.w-a.w).slice(0,150);
-  $('#relv').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Relația</th><th class="n">Trenuri directe pe zi (ambele sensuri)</th><th>Operatori</th><th class="n">Distanța (km)</th><th>Cel mai rapid</th><th class="n">Durata</th><th class="n">Viteza (km/h)</th></tr></thead><tbody>${L.map(x=>`<tr><td>${stLink(x.a)} – ${stLink(x.b)}</td><td class="n">${fmt(x.w,1)}</td><td class="small">${[...x.ops].map(o=>esc(D.ops[o])).join(', ')}</td><td class="n">${fmt(x.best.km,1)}</td><td>${trLink(x.best.t)}</td><td class="n">${dur(x.best.d)}</td><td class="n">${fmt(x.best.km/x.best.d*60,1)}</td></tr>`).join('')}</tbody></table></div><p class="small mut">Sunt afișate primele 150 de relații după numărul de trenuri; stațiile luate în calcul sunt capetele trenurilor și stațiile cu cel puțin 30 de plecări pe zi.</p>`}
+  const raw=($('#rq').value||'').trim();const parts=raw.split(/\s*[-–—\/,;]\s*|\s+și\s+/).map(nrm).filter(Boolean);
+  const hit=(i,p)=>nrm(ST[i].n).startsWith(p)||nrm(ST[i].n).includes(' '+p)||nrm(ST[i].n)===p;
+  let L=[...m.values()].filter(x=>x.w>=0.5&&(!parts.length||(parts.length===1?(hit(x.a,parts[0])||hit(x.b,parts[0])):((hit(x.a,parts[0])&&hit(x.b,parts[1]))||(hit(x.a,parts[1])&&hit(x.b,parts[0]))))));
+  L.sort((a,b)=>b.w-a.w);const tot=L.length;L=L.slice(0,150);
+  let det='';
+  if(parts.length===2){const SA=ST.filter(s=>hit(s.i,parts[0])),SB=ST.filter(s=>hit(s.i,parts[1]));
+    const ex=(arr,p)=>arr.filter(s=>nrm(s.n)===p).length?arr.filter(s=>nrm(s.n)===p):arr;
+    const a=ex(SA,parts[0]),b=ex(SB,parts[1]);const ia=new Set(a.map(s=>s.i)),ib=new Set(b.map(s=>s.i));const R2=[];
+    for(const t of A.tr){const R=t.rows;let i1=-1,j1=-1;for(let k=0;k<R.length;k++){if(isP(R[k]))continue;if(i1<0&&(ia.has(R[k][0])||ib.has(R[k][0]))&&k<R.length-1){i1=k;continue}if(i1>=0&&(ia.has(R[i1][0])?ib:ia).has(R[k][0])){j1=k;break}}
+      if(i1>=0&&j1>0){const x=R[i1],y=R[j1];const d=((y[2]-x[3])%1440+1440)%1440;R2.push({t,x,y,d,km:y[1]-x[1]})}}
+    R2.sort((p,q)=>(ia.has(p.x[0])?0:1)-(ia.has(q.x[0])?0:1)||p.x[3]-q.x[3]);
+    if(R2.length){const w=R2.reduce((q,r)=>q+W(r.t),0);
+      det=`<div class="card"><h3>${esc(a[0].n)} – ${esc(b[0].n)}: ${R2.length} trenuri directe, ${fmt(w,1)} pe zi în ambele sensuri</h3><div class="scroll"><table class="stack"><thead><tr><th>Tren</th><th>Operator</th><th>Din</th><th class="n">Plecare</th><th>În</th><th class="n">Sosire</th><th class="n">Durata</th><th class="n">Distanța (km)</th><th class="n">Viteza (km/h)</th><th>Relația trenului</th><th>Circulă</th></tr></thead><tbody>${R2.map(r=>`<tr><td style="white-space:nowrap">${trLink(r.t)}</td><td>${esc(D.ops[r.t.op])}</td><td>${stLink(r.x[0])}</td><td class="n">${hm(r.x[3])}</td><td>${stLink(r.y[0])}</td><td class="n">${hm(r.y[2])}</td><td class="n">${dur(r.d)}</td><td class="n">${fmt(r.km,1)}</td><td class="n">${fmt(r.km/r.d*60,1)}</td><td class="small">${esc(ST[r.t.O].n)} – ${esc(ST[r.t.D].n)}</td><td class="small" style="white-space:nowrap">${regim(r.t)} ${r.t.zile} zile</td></tr>`).join('')}</tbody></table></div></div>`}
+    else det=`<p>Nu există trenuri directe între ${esc(raw)} cu filtrele alese. Încercați „Caută tren”, care găsește și legăturile cu o schimbare.</p>`}
+  $('#relv').innerHTML=det+(L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Relația</th><th class="n">Trenuri directe pe zi (ambele sensuri)</th><th>Operatori</th><th class="n">Distanța (km)</th><th>Cel mai rapid</th><th class="n">Durata</th><th class="n">Viteza (km/h)</th></tr></thead><tbody>${L.map(x=>`<tr><td>${stLink(x.a)} – ${stLink(x.b)}</td><td class="n">${fmt(x.w,1)}</td><td class="small">${[...x.ops].map(o=>esc(D.ops[o])).join(', ')}</td><td class="n">${fmt(x.best.km,1)}</td><td>${trLink(x.best.t)}</td><td class="n">${dur(x.best.d)}</td><td class="n">${fmt(x.best.km/x.best.d*60,1)}</td></tr>`).join('')}</tbody></table></div><p class="small mut">${tot>150?'Primele 150 din '+tot+' relații':tot+' relații'}, după numărul de trenuri pe zi. În tabel intră stațiile-capăt ale trenurilor și stațiile cu cel puțin 30 de plecări pe zi; pentru oricare două stații, scrieți-le cu cratimă (de exemplu „Brasov - Siculeni”), iar lista detaliată apare deasupra.</p>`:(det?'':'<p>Nicio relație nu corespunde căutării.</p>'))}
 // ---------- analize
 function analyses(){
   const hours=Array.from({length:24},()=>new Map());A.tr.forEach(t=>{const h=Math.floor(((t.dep%1440)+1440)%1440/60);hours[h].set(t.cat,(hours[h].get(t.cat)||0)+W(t))});
