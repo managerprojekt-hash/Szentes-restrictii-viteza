@@ -252,6 +252,7 @@ window.EXTRA = (D, u) => {
 <p>${C(KC.K4,'<b>K4</b> secții regionale și interregionale')}: acoperire 6–53%, mediana 19%.</p>
 <p>${C(KC.K5,'<b>K5</b> secții secundare')}: linie simplă, de regulă neelectrificată; acoperire mediana 10%.</p>
 <p>${C(KC.K6,'<b>K6</b> fără date economice')}: numai operatori privați (matricea ARF cuprinde călătorii CFR Călători), frontieră sau fără trenuri de călători.</p>
+<p>Fișa fiecărei secții arată și <b>clasa TUI echivalentă</b> (A–D), propusă din categoria secției S, cu tariful de circulație Tc și tariful pe tonaj Tts din Documentul de referință al rețelei 2028, Anexa 26.a (<a href="https://cfr.ro/files/ddr/RO%202028/Anexa%2026.a%20.pdf">cfr.ro/files/ddr/RO 2028/Anexa 26.a</a>); harta separată „Clasele TUI ale secțiilor” le prezintă pe rețea.</p>
 <p class="note">Atingeți o secție pentru fișa ei: venituri, cheltuieli, nevoia de subvenționare și subvenția propusă în cele trei variante. Selectorul de sus colorează harta după fiecare indicator. Valorile sunt estimări de model, la nivelul mediu al CFR Călători.</p>`;
   const [h1] = [['Loc', 'Linia', 'Secția de circulație', 'Scor', 'K', 'S', 'T', 'Călători/zi', 'Acoperire', 'Nevoia (lei/tren-km)', 'Subvenția actual (lei/tren-km)', 'Subvenția D′ (lei/tren-km)']];
   const rk = D.tab.clasament.map((r, i) => [i + 1, r[0], r[1], r[5], r[4], r[6], r[8], r[9], r[14] == null ? null : Math.round(r[14] * 1000) / 10 + '%', r[16], r[18], r[21]]);
