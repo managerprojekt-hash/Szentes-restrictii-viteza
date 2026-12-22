@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrul de rute digital CFR – demonstrator, concepție Szentes</title>
+<meta name="claude:search" content="Demonstrator de registru de rute digital pentru rețeaua CFR, după modelul demonstrației ERA (Digital Route Book): alegeți un traseu între două stații sau un tren din mersul 2026–2027 și obțineți pe hartă și în tabel punctele de operare, kilometrajul, viteza maximă, tipul liniei, electrificarea, restricțiile de viteză în vigoare și profilul vitezei; cu corespondența datelor cu RINF și ontologia ERA.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#0f1714);--map:light-dark(#eef0ec,#101a16);--ink:light-dark(#14201c,#e7ede9);--mute:light-dark(#5b6b64,#9fb0a8);--card:light-dark(#fff,#16231e);--line:light-dark(#d6dbd6,#26352f);--head:#00463c;--acc:#ff6f59;--lime:#e6f5c8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,h4{font-family:'Inter Tight',system-ui,sans-serif}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:fixed;top:0;left:0;right:0;z-index:1002;background:var(--head);color:#fff;padding:8px 14px 10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.top h1{margin:0;font-size:18px;line-height:1.15;flex:1 1 260px}.top h1 small{display:block;font:500 12px Inter,sans-serif;color:var(--lime)}
+.top h1 a{color:var(--lime);text-decoration:none;font-size:12px;font-weight:600;display:block}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:2 1 520px}
+.seg{display:flex;border-radius:8px;overflow:hidden;border:1px solid #ffffff55}
+.seg button{border:0;background:transparent;color:#fff;padding:8px 12px;min-height:40px;font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--lime);color:var(--head)}
+.ctl input{font:16px Inter,sans-serif;padding:8px 10px;border-radius:8px;border:0;min-height:40px;flex:1 1 150px;background:#fff;color:#14201c}
+.ctl .go{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;min-height:40px;font:600 14px Inter,sans-serif;cursor:pointer}
+.ctl input:focus-visible,.seg button:focus-visible,.go:focus-visible{outline:3px solid var(--lime);outline-offset:1px}
+</style>
+<header class="top" id="top">
+  <h1><a href="../">← Toate hărțile</a>Registrul de rute digital CFR – demonstrator<small>După modelul demonstrației ERA (Digital Route Book) · concepție Szentes · © 2026 Iosif Szentes</small></h1>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Modul"><button id="mR" aria-pressed="true">Traseu A → B</button><button id="mT" aria-pressed="false">Tren</button></div>
+    <span id="fR" style="display:contents"><input id="qa" list="stl" placeholder="De la (stație)" aria-label="Stația de plecare" value="București Nord"><input id="qb" list="stl" placeholder="La (stație)" aria-label="Stația de sosire" value="Brașov"></span>
+    <span id="fT" style="display:none"><input id="qt" list="trl" placeholder="Numărul trenului, de ex. 1621" aria-label="Numărul trenului" value="1621"></span>
+    <button class="go" id="go">Arată registrul</button>
+    <datalist id="stl"></datalist><datalist id="trl"></datalist>
+  </div>
+</header>
+<style>
+#map{position:fixed;left:0;right:0;bottom:0;top:96px;background:var(--map)}
+.leaflet-container{background:var(--map);font:inherit}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--ink)}
+.sheet{position:fixed;z-index:1001;left:0;right:0;bottom:0;max-height:62vh;background:var(--card);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.grab{display:flex;align-items:center;gap:10px;padding:8px 14px;border:0;background:none;width:100%;text-align:left;cursor:pointer;min-height:44px;color:var(--ink)}
+.grab b{font:700 15px 'Inter Tight',sans-serif;flex:1}.grab span{font-size:13px;color:var(--mute)}
+.body{overflow:auto;padding:0 14px 16px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;min-height:38px;font-size:13px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--head);color:#fff;border-color:var(--head)}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:6px 0 10px}
+.kp div{border:1px solid var(--line);border-radius:8px;padding:6px 8px}.kp b{display:block;font:700 18px 'Inter Tight',sans-serif}.kp span{font-size:12px;color:var(--mute)}
+.scroll{overflow:auto}
+table.t{border-collapse:collapse;font-size:12.5px;width:max-content;min-width:100%}
+table.t th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:600;color:var(--mute);padding:6px 8px;border-bottom:2px solid var(--line);vertical-align:bottom;white-space:normal;max-width:120px}
+table.t td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.op td{background:light-dark(#f2f6ef,#1b2b24);font-weight:600}
+tr.sel td{outline:2px solid var(--acc)}
+.r{color:#c62828;font-weight:600}
+.note{font-size:13px;color:var(--mute)}
+h4{font-size:14px;margin:14px 0 4px}
+svg text{font:11px Inter,sans-serif;fill:var(--mute)}
+.load{position:fixed;inset:0;display:grid;place-items:center;z-index:2000;background:var(--bg);font-size:14px;color:var(--mute)}
+@media (min-width:900px){.sheet{left:auto;top:96px;width:520px;max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--line)}#map{right:520px}}
+</style>
+<div id="map" role="application" aria-label="Harta rețelei"></div>
+<section class="sheet" id="sheet" aria-label="Registrul de rute">
+  <button class="grab" id="grab"><b id="tt">Registrul de rute</b><span id="cnt"></span></button>
+  <div class="body">
+    <div class="tabs" role="tablist" id="tabs"><button data-p="reg" aria-selected="true">Registrul</button><button data-p="prof" aria-selected="false">Profilul vitezei</button><button data-p="res" aria-selected="false">Restricții</button><button data-p="con" aria-selected="false">Concepția</button></div>
+    <div data-p="reg"><div class="kp" id="kp"></div><div class="scroll" style="max-height:60vh" id="reg"></div></div>
+    <div data-p="prof" hidden><p class="note">Viteza maximă din livretele de mers 2026–2027 (în modul „Tren”, viteza trenului; în modul „Traseu”, maximul trenurilor de călători) și restricțiile de viteză din buletinul B.A.R. în vigoare, poziționate la nivel de interstație sau stație.</p><svg id="sv" width="100%" height="300" role="img" aria-label="Profilul vitezei de-a lungul traseului"></svg></div>
+    <div data-p="res" hidden><div class="scroll" style="max-height:60vh" id="rs"></div></div>
+    <div data-p="con" hidden id="con">
+<h4>Ce este registrul de rute digital</h4>
+<p>Registrul de rute (în germană <i>Streckenbuch</i>, în engleză <i>route book</i>) cuprinde informațiile despre traseu de care are nevoie mecanicul: punctele de operare și kilometrajul, viteza maximă, tipul liniei și al alimentării, sistemul de circulație și semnalizare, tunelurile, restricțiile și particularitățile locale. Specificația tehnică de interoperabilitate „Exploatare și gestionarea traficului” (Regulamentul (UE) 2019/773, apendicele D2) stabilește ce elemente furnizează administratorul infrastructurii operatorului pentru registrul de rute. Agenția Uniunii Europene pentru Căile Ferate (ERA) a arătat, printr-o demonstrație de concept pe coridorul München – Verona, că aceste elemente pot fi generate automat din datele armonizate ale graficului de cunoștințe ERA (registrul RINF și ontologia ERA).</p>
+<h4>Ce face demonstratorul CFR</h4>
+<p>Aplicația aplică aceeași idee pe rețeaua CFR, cu datele disponibile: (1) <b>Traseu A → B</b>: cel mai scurt drum în rețea între două stații; (2) <b>Tren</b>: parcursul unui tren din mersul 2026–2027, cu orele de sosire și de plecare. Pentru fiecare punct de operare și fiecare interstație se afișează kilometrajul, linia și secția TUI, linia simplă sau dublă, electrificarea, viteza maximă, restricțiile de viteză în vigoare, clasa TUI propusă și categoria tehnico-economică a secției, iar profilul vitezei arată viteza de-a lungul traseului.</p>
+<h4>Corespondența datelor (propunere)</h4>
+<div class="scroll"><table class="t"><thead><tr><th>Elementul registrului de rute</th><th>Sursa în demonstrator</th><th>Echivalentul RINF / ontologia ERA</th><th>Stare</th></tr></thead><tbody id="mapt"></tbody></table></div>
+<h4>Ce lipsește pentru un registru de rute operațional</h4>
+<p>Declivitățile, semnalele și pozițiile lor kilometrice, tunelurile și podurile, sistemul de comunicații (GSM-R, stația radio), sarcina pe osie și gabaritul, limitele de tonaj pe secții, pozițiile secțiilor neutre și ale schimbărilor de sistem, punctele de contact cu dispecerul. Toate se află la administratorul infrastructurii și în RINF; demonstratorul arată structura în care pot fi integrate. Kilometrajul afișat este cel al parcursului, nu kilometrajul liniei; restricțiile sunt localizate geografic la interstație sau stație, nu la poziția kilometrică exactă.</p>
+<h4>Etapele propuse</h4>
+<p>(1) Publicarea datelor RINF ale rețelei CFR în graficul de cunoștințe ERA și completarea elementelor din apendicele D2; (2) generarea automată a registrului de rute pe tren din livretul de mers și din buletinul de restricții, cu actualizare decadală; (3) integrarea în aplicația mecanicului (tabletă), cu avize și restricții în timp real; (4) interoperabilitate transfrontalieră pe coridoarele Rin – Dunăre și Orient – Mediterana de Est.</p>
+<p class="note">Surse: livretele de mers 2026–2027 CNCF „CFR” SA; buletinul B.A.R. al restricțiilor de viteză (decada 21–30.11.2026); fișierul de capacități al secțiilor TUI; ERA Knowledge Graph și demonstrația ERA „Digital Route Book” (<a href="https://routebookstg.infeurope.lu/#/map">routebookstg.infeurope.lu</a>). Demonstrator, nu document de exploatare: nu înlocuiește livretul, buletinul de avizare și instrucțiunile în vigoare.</p>
+<p class="note">© 2026 Dr. ing. Iosif Szentes. Toate drepturile rezervate; reproducerea cu citarea sursei.</p>
+    </div>
+  </div>
+</section>
+<div class="load" id="load">Se încarcă datele…</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (v, d = 1) => typeof v === 'number' ? v.toLocaleString('ro-RO', {maximumFractionDigits: d, minimumFractionDigits: d}) : '';
+const hm = m => m == null ? '' : String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(Math.round(m) % 60).padStart(2, '0');
+const KC = {K1: '#006837', K2: '#31a354', K3: '#78c679', K4: '#fec44f', K5: '#e6550d', K6: '#9e9e9e'};
+const MAPT = [
+ ['Punctele de operare (stații, halte, posturi)', 'livretele 2026–2027, nomenclatorul stațiilor', 'era:OperationalPoint, era:opName, era:uopid', 'disponibil'],
+ ['Secțiunile de linie și kilometrajul', 'livretele (km de parcurs), secțiile TUI', 'era:SectionOfLine, era:lineReference', 'parțial (km de parcurs)'],
+ ['Viteza maximă', 'coloana de viteză a livretelor', 'era:maximumPermittedSpeed', 'disponibil'],
+ ['Linie simplă / dublă', 'fișierul de capacități (tip D/S)', 'era:Track (numărul de linii)', 'disponibil'],
+ ['Electrificarea', 'fișierul de capacități; 25 kV 50 Hz', 'era:contactLineSystem', 'disponibil (da/nu)'],
+ ['Sistemul de circulație', 'fișierul de capacități (BLA, CL…)', 'sistemul de detectare a trenului, ETCS/clasa B', 'parțial'],
+ ['Restricțiile de viteză', 'buletinul B.A.R. decadal', '— (informație operativă, în afara RINF)', 'disponibil, localizare aproximativă'],
+ ['Declivitățile', '—', 'era:gradientProfile', 'lipsă'],
+ ['Semnalele', '—', 'era:Signal', 'lipsă'],
+ ['Tunelurile', '—', 'era:Tunnel, era:hasWalkway (D2 3.2.3)', 'lipsă'],
+ ['Limba de exploatare', 'română', 'era:operatingLanguage (D2 3.5.1)', 'disponibil'],
+ ['Comunicația cu dispeceratul', '—', 'era:etcsDegradedSituation (D2 3.1.7)', 'lipsă'],
+ ['Clasa TUI și categoria tehnico-economică', 'propunerea autorului (DDR 2028, Anexa 26.a)', '—', 'disponibil, propunere']];
+$('mapt').innerHTML = MAPT.map(r => `<tr>${r.map(x => `<td style="white-space:normal">${esc(x)}</td>`).join('')}</tr>`).join('');
+let map, D, TR = null, N, Ecol, adj, routeLayer, mode = 'R', lastRoute = null;
+async function getJSON(u, lab) {
+  const r = await fetch(u); const rd = r.body.getReader(); const ch = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; ch.push(value); n += value.length; const ld = $('load'); if (ld) ld.textContent = `${lab}… ${(n / 1024).toFixed(0)} KB`; }
+  return JSON.parse(new TextDecoder().decode(await new Blob(ch).arrayBuffer()));
+}
+function key(a, b) { return a < b ? a + '-' + b : b + '-' + a; }
+function dijkstra(s, t) {
+  const dist = new Map([[s, 0]]), par = new Map(), done = new Set(); const pq = [[0, s]];
+  while (pq.length) {
+    pq.sort((x, y) => x[0] - y[0]); const [d, u] = pq.shift();
+    if (done.has(u)) continue; done.add(u); if (u === t) break;
+    for (const [v, w] of adj.get(u) || []) { const nd = d + w; if (nd < (dist.get(v) ?? 1e18)) { dist.set(v, nd); par.set(v, u); pq.push([nd, v]); } }
+  }
+  if (!dist.has(t)) return null;
+  const p = [t]; while (p[p.length - 1] !== s) p.push(par.get(p[p.length - 1])); return p.reverse();
+}
+function findNode(q) {
+  q = q.trim().toLowerCase(); if (!q) return null;
+  let i = N.findIndex(n => n[0].toLowerCase() === q && adj.has(N.indexOf(n)));
+  if (i < 0) i = N.findIndex((n, j) => adj.has(j) && n[0].toLowerCase().startsWith(q));
+  if (i < 0) i = N.findIndex((n, j) => adj.has(j) && n[0].toLowerCase().includes(q));
+  return i < 0 ? null : i;
+}
+function build(points, train) {
+  // points: [{n, km, sos, pl, opr, v}] în ordinea parcursului
+  const rows = []; let vcur = null;
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]; const nd = N[p.n];
+    const rn = (D.rn[p.n] || []).map(j => D.restr[j]);
+    rows.push({type: 'op', p, nd, rn});
+    if (i < points.length - 1) {
+      const q = points[i + 1]; const e = Ecol.get(key(p.n, q.n));
+      if (train) { if (p.v) vcur = p.v; } else vcur = e ? e[3] : null;
+      rows.push({type: 'ed', e, a: p, b: q, v: vcur, re: e ? e[18].map(j => D.restr[j]) : []});
+    }
+  }
+  return rows;
+}
+function show(points, title, train) {
+  const rows = build(points, train); lastRoute = {rows, points, train};
+  if (routeLayer) routeLayer.remove(); routeLayer = L.featureGroup().addTo(map);
+  const ll = points.map(p => N[p.n]).filter(n => n[2]).map(n => [n[2], n[3]]);
+  for (const r of rows) if (r.type === 'ed' && N[r.a.n][2] && N[r.b.n][2]) {
+    const col = r.re.length ? '#c62828' : (r.e && r.e[15] ? KC[r.e[15]] : '#00463c');
+    L.polyline([[N[r.a.n][2], N[r.a.n][3]], [N[r.b.n][2], N[r.b.n][3]]], {color: col, weight: 6, opacity: .9}).addTo(routeLayer)
+      .bindPopup(() => `<b>${esc(N[r.a.n][0])} – ${esc(N[r.b.n][0])}</b><br>${r.e ? `linia ${esc(r.e[7] || '–')} · ${r.e[10] === 'D' ? 'dublă' : r.e[10] === 'S' ? 'simplă' : '–'} · ${r.e[11] === 'DA' ? 'electrificată' : r.e[11] === 'NU' ? 'neelectrificată' : ''}<br>viteza maximă ${r.v ?? '–'} km/h` : ''}${r.re.length ? `<br><span class="r">${r.re.length} restricții, minim ${Math.min(...r.re.map(x => x[5] || 999))} km/h</span>` : ''}`);
+  }
+  for (const r of rows) if (r.type === 'op' && r.nd[2]) {
+    const stop = train ? r.p.opr !== -1 && r.p.opr !== -2 : true;
+    L.circleMarker([r.nd[2], r.nd[3]], {radius: stop ? 4 : 2.5, color: '#14201c', weight: 1, fillColor: r.rn.length ? '#c62828' : '#fff', fillOpacity: 1}).addTo(routeLayer).bindTooltip(esc(r.nd[0]));
+  }
+  if (ll.length) map.fitBounds(L.latLngBounds(ll), {padding: [30, 30]});
+  const kmT = points[points.length - 1].km - points[0].km;
+  const nR = rows.reduce((s, r) => s + (r.type === 'ed' ? r.re.length : r.rn.length), 0);
+  const eds = rows.filter(r => r.type === 'ed');
+  const kmEl = eds.reduce((s, r) => s + (r.e && r.e[11] === 'DA' ? r.e[2] : 0), 0), kmD = eds.reduce((s, r) => s + (r.e && r.e[10] === 'D' ? r.e[2] : 0), 0);
+  const kmK = eds.reduce((s, r) => s + (r.e ? r.e[2] : 0), 0) || 1;
+  const tm = train && points[points.length - 1].sos != null ? points[points.length - 1].sos - (points[0].pl ?? points[0].sos) : null;
+  $('tt').textContent = title; $('cnt').textContent = `${points.length} puncte de operare`;
+  $('kp').innerHTML = [[nf(kmT, 1) + ' km', 'lungimea traseului'], [nf(100 * kmEl / kmK, 0) + '%', 'electrificat'], [nf(100 * kmD / kmK, 0) + '%', 'linie dublă'],
+    [nR, 'restricții de viteză'], tm != null ? [hm(tm), 'timpul de parcurs'] : null, tm ? [nf(60 * kmT / tm, 1) + ' km/h', 'viteza comercială'] : null].filter(Boolean)
+    .map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+  const H = ['km', 'Punct de operare / interstație', train ? 'Sosire' : '', train ? 'Plecare' : '', 'Linia', 'Simplă / dublă', 'Electrificare', 'Viteza maximă (km/h)', 'Restricții (min km/h)', 'Clasa TUI', 'K'].filter(Boolean);
+  let h = `<table class="t"><thead><tr>${H.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>`;
+  for (const r of rows) {
+    if (r.type === 'op') {
+      const p = r.p; const pass = train && (p.opr === -1 || p.opr === -2);
+      h += `<tr class="op"><td class="n">${nf(p.km - points[0].km, 1)}</td><td>${esc(r.nd[0])}${pass ? ' <span class="note">(trecere)</span>' : ''}</td>${train ? `<td class="n">${pass ? '' : hm(p.sos)}</td><td class="n">${hm(p.pl ?? (pass ? null : null))}</td>` : ''}<td></td><td></td><td></td><td></td><td class="${r.rn.length ? 'r' : ''}">${r.rn.length ? r.rn.length + ' în stație (' + Math.min(...r.rn.map(x => x[5] || 999)) + ')' : ''}</td><td></td><td></td></tr>`;
+    } else {
+      const e = r.e;
+      h += `<tr><td class="n">${nf(r.a.km - points[0].km, 1)}–${nf(r.b.km - points[0].km, 1)}</td><td class="note">↓ ${e ? nf(e[2], 1) + ' km' : ''}</td>${train ? '<td></td><td></td>' : ''}<td>${esc(e?.[7] || '')}</td><td>${e?.[10] === 'D' ? 'dublă' : e?.[10] === 'S' ? 'simplă' : ''}</td><td>${e?.[11] === 'DA' ? '25 kV 50 Hz' : e?.[11] === 'NU' ? 'neelectrificată' : ''}</td><td class="n">${r.v ?? ''}</td><td class="${r.re.length ? 'r' : ''}">${r.re.length ? r.re.length + ' (' + Math.min(...r.re.map(x => x[5] || 999)) + ')' : ''}</td><td>${esc(e?.[16] || '')}</td><td>${e?.[15] ? `<b style="color:${KC[e[15]]}">${e[15]}</b>` : ''}</td></tr>`;
+    }
+  }
+  $('reg').innerHTML = h + '</tbody></table>';
+  // restricții
+  const RR = [];
+  for (const r of rows) for (const x of (r.type === 'op' ? r.rn : r.re)) RR.push([r.type === 'op' ? r.nd[0] : N[r.a.n][0] + ' – ' + N[r.b.n][0], ...x]);
+  $('rs').innerHTML = RR.length ? `<table class="t"><thead><tr>${['Pe traseu', 'Linia', 'Firul', 'Tipul', 'Locul', 'Km', 'Viteza (km/h)', 'Lungime (km)', 'Timp pierdut R (min)', 'Observații'].map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${RR.map(r => `<tr>${r.map((x, i) => `<td class="${typeof x === 'number' ? 'n' : ''}" style="${i === 9 ? 'white-space:normal;min-width:240px' : ''}">${esc(x ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<p class="note">Nicio restricție de viteză pe acest traseu în buletinul în vigoare.</p>';
+  drawProfile();
+}
+function drawProfile() {
+  const sv = $('sv'); if (!lastRoute || sv.closest('[hidden]')) return;
+  const {rows, points} = lastRoute; const W = sv.clientWidth || 480, Hh = 300, ml = 40, mb = 26, mt = 10;
+  const k0 = points[0].km, kT = points[points.length - 1].km - k0 || 1;
+  const segs = rows.filter(r => r.type === 'ed').map(r => ({a: r.a.km - k0, b: r.b.km - k0, v: r.v, rv: r.re.length ? Math.min(...r.re.map(x => x[5] || 999)) : null}));
+  const vmax = Math.max(160, ...segs.map(s => s.v || 0));
+  const X = k => ml + (W - ml - 10) * k / kT, Y = v => mt + (Hh - mt - mb) * (1 - v / vmax);
+  let g = '';
+  for (let v = 0; v <= vmax; v += 40) g += `<line x1="${ml}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  const step = Math.max(10, Math.round(kT / 8 / 10) * 10);
+  for (let k = 0; k <= kT; k += step) g += `<text x="${X(k)}" y="${Hh - 8}" text-anchor="middle">${k}</text>`;
+  let d = '';
+  for (const s of segs) if (s.v) d += `M${X(s.a)},${Y(s.v)}H${X(s.b)}`;
+  g += `<path d="${d}" stroke="#00463c" stroke-width="2.5" fill="none"/>`;
+  for (const s of segs) if (s.rv != null && s.rv < 999) { const top = s.v ? Math.min(Y(s.v), Y(s.rv)) : Y(s.rv); g += `<rect x="${X(s.a)}" y="${top}" width="${Math.max(2, X(s.b) - X(s.a))}" height="${Math.max(0, Y(s.rv) - top)}" fill="#c62828" opacity=".22"/><path d="M${X(s.a)},${Y(s.rv)}H${Math.max(X(s.a) + 2, X(s.b))}" stroke="#c62828" stroke-width="2.5"/>`; }
+  g += `<text x="${ml}" y="${mt + 2}" dy="-2">km/h</text><text x="${W - 10}" y="${Hh - 22}" text-anchor="end">km</text>`;
+  g += `<g transform="translate(${ml + 8},${Hh - mb - 34})"><path d="M0,0h18" stroke="#00463c" stroke-width="2.5"/><text x="24" y="4">viteza maximă din livret</text><path d="M0,16h18" stroke="#c62828" stroke-width="2.5"/><text x="24" y="20">restricție de viteză (zona hașurată: diferența față de viteza maximă)</text></g>`;
+  sv.innerHTML = g; sv.style.color = getComputedStyle(document.body).color;
+}
+function run() {
+  if (mode === 'R') {
+    const a = findNode($('qa').value), b = findNode($('qb').value);
+    if (a == null || b == null) { $('tt').textContent = 'Stația nu a fost găsită'; return; }
+    const p = dijkstra(a, b); if (!p) { $('tt').textContent = 'Nu există drum în rețea'; return; }
+    let km = 0; const pts = p.map((n, i) => { if (i) km += Ecol.get(key(p[i - 1], n))[2]; return {n, km}; });
+    show(pts, `${N[a][0]} → ${N[b][0]}`, false);
+  } else {
+    const q = $('qt').value.trim().split(/\s/)[0]; const t = TR.tr.find(t => String(t[0]) === q);
+    if (!t) { $('tt').textContent = 'Trenul nu a fost găsit'; return; }
+    const pts = t[21].map(r => ({n: r[0], km: r[1], sos: r[2], pl: r[3], opr: r[4], v: r[7]}));
+    show(pts, `${TR.cats[t[2]]} ${t[0]} · ${N[t[21][0][0]][0]} → ${N[t[21][t[21].length - 1][0]][0]}`, true);
+  }
+}
+async function init() {
+  map = L.map('map', {preferCanvas: true, attributionControl: false, zoomSnap: .5}).setView([45.9, 25.0], 7);
+  const sizeMap = () => { const t = $('top').offsetHeight; $('map').style.top = t + 'px'; if (innerWidth >= 900) $('sheet').style.top = t + 'px'; else $('sheet').style.top = ''; map.invalidateSize(); };
+  sizeMap(); addEventListener('resize', () => { sizeMap(); drawProfile(); });
+  const [net, d] = await Promise.all([getJSON('retea.json', 'Rețeaua'), getJSON('rb.json', 'Registrul')]);
+  D = d; N = d.nodes; Ecol = new Map(); adj = new Map();
+  for (const e of d.edges) { Ecol.set(key(e[0], e[1]), e); for (const [u, v] of [[e[0], e[1]], [e[1], e[0]]]) { if (!adj.has(u)) adj.set(u, []); adj.get(u).push([v, e[2]]); } }
+  net.forEach(([l, p]) => L.polyline(p, {color: '#b9c2bd', weight: 1.3, interactive: false}).addTo(map));
+  $('stl').innerHTML = [...new Set(N.filter((n, i) => adj.has(i)).map(n => n[0]))].sort((a, b) => a.localeCompare(b, 'ro')).map(n => `<option value="${esc(n)}">`).join('');
+  $('load').remove(); run();
+  getJSON('../mersul-trenurilor/data.json', 'Trenurile').then(t => { TR = t; $('trl').innerHTML = t.tr.map(t => `<option value="${esc(t[0])} ${esc(N[t[21][0][0]][0])} – ${esc(N[t[21][t[21].length - 1][0]][0])}">`).join(''); }).catch(() => {});
+}
+$('mR').onclick = () => { mode = 'R'; $('mR').setAttribute('aria-pressed', true); $('mT').setAttribute('aria-pressed', false); $('fR').style.display = 'contents'; $('fT').style.display = 'none'; };
+$('mT').onclick = () => { mode = 'T'; $('mT').setAttribute('aria-pressed', true); $('mR').setAttribute('aria-pressed', false); $('fT').style.display = 'contents'; $('fR').style.display = 'none'; };
+$('go').onclick = () => { if (mode === 'T' && !TR) { $('tt').textContent = 'Trenurile se încarcă…'; return; } run(); };
+for (const i of ['qa', 'qb', 'qt']) $(i).addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('tabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('.body > [data-p]').forEach(p => p.hidden = p.dataset.p !== b.dataset.p); drawProfile(); };
+$('grab').onclick = () => $('sheet').classList.toggle('min');
+init().catch(e => { $('load').textContent = 'Datele nu s-au putut încărca: ' + e.message; });
+}
+</script>
+</body>
+</html>
