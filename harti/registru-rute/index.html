@@ -149,8 +149,8 @@ function build(points, train) {
     rows.push({type: 'op', p, nd, rn});
     if (i < points.length - 1) {
       const q = points[i + 1]; const e = Ecol.get(key(p.n, q.n));
-      if (train) { if (p.v) vcur = p.v; } else vcur = e ? e[3] : null;
-      rows.push({type: 'ed', e, a: p, b: q, v: vcur, re: e ? e[18].map(j => D.restr[j]) : []});
+      if (train) { if (p.v) vcur = p.v; else if (vcur == null) vcur = points.find(x => x.v)?.v ?? null; } else vcur = e ? e[3] : null;
+      rows.push({type: 'ed', e, a: p, b: q, v: vcur ?? (e ? e[3] : null), re: e ? e[18].map(j => D.restr[j]) : []});
     }
   }
   return rows;
