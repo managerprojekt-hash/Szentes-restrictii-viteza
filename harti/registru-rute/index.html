@@ -56,7 +56,7 @@ a{color:inherit}
 .scroll{overflow:auto}
 table.t{border-collapse:collapse;font-size:12.5px;width:max-content;min-width:100%}
 table.t th{position:sticky;top:0;background:var(--card);text-align:left;font-weight:600;color:var(--mute);padding:6px 8px;border-bottom:2px solid var(--line);vertical-align:bottom;white-space:normal;max-width:120px}
-table.t td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
 table.t td.n{text-align:right;font-variant-numeric:tabular-nums}
 tr.op td{background:light-dark(#f2f6ef,#1b2b24);font-weight:600}
 tr.sel td{outline:2px solid var(--acc)}
@@ -139,6 +139,7 @@ function findNode(q) {
   if (i < 0) i = N.findIndex((n, j) => adj.has(j) && n[0].toLowerCase().includes(q));
   return i < 0 ? null : i;
 }
+const cap = a => a.length <= 3 ? a.join('<br>') : a.slice(0, 3).join('<br>') + `<br><span class="note">și încă ${a.length - 3} (fila Restricții)</span>`;
 function build(points, train) {
   // points: [{n, km, sos, pl, opr, v}] în ordinea parcursului
   const rows = []; let vcur = null;
@@ -173,20 +174,21 @@ function show(points, title, train) {
   const eds = rows.filter(r => r.type === 'ed');
   const kmEl = eds.reduce((s, r) => s + (r.e && r.e[11] === 'DA' ? r.e[2] : 0), 0), kmD = eds.reduce((s, r) => s + (r.e && r.e[10] === 'D' ? r.e[2] : 0), 0);
   const kmK = eds.reduce((s, r) => s + (r.e ? r.e[2] : 0), 0) || 1;
+  const kmR = eds.reduce((s, r) => s + r.re.reduce((u, x) => u + (x[6] || 0), 0), 0);
   const tm = train && points[points.length - 1].sos != null ? points[points.length - 1].sos - (points[0].pl ?? points[0].sos) : null;
   $('tt').textContent = title; $('cnt').textContent = `${points.length} puncte de operare`;
   $('kp').innerHTML = [[nf(kmT, 1) + ' km', 'lungimea traseului'], [nf(100 * kmEl / kmK, 0) + '%', 'electrificat'], [nf(100 * kmD / kmK, 0) + '%', 'linie dublă'],
-    [nR, 'restricții de viteză'], tm != null ? [hm(tm), 'timpul de parcurs'] : null, tm ? [nf(60 * kmT / tm, 1) + ' km/h', 'viteza comercială'] : null].filter(Boolean)
+    [nR, 'restricții de viteză'], [nf(kmR, 1) + ' km', 'afectați de restricții în linie curentă'], tm != null ? [hm(tm), 'timpul de parcurs'] : null, tm ? [nf(60 * kmT / tm, 1) + ' km/h', 'viteza comercială'] : null].filter(Boolean)
     .map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
-  const H = ['km', 'Punct de operare / interstație', train ? 'Sosire' : '', train ? 'Plecare' : '', 'Linia', 'Simplă / dublă', 'Electrificare', 'Viteza maximă (km/h)', 'Restricții (min km/h)', 'Clasa TUI', 'K'].filter(Boolean);
+  const H = ['km', 'Punct de operare / interstație', train ? 'Sosire' : '', train ? 'Plecare' : '', 'Linia', 'Simplă / dublă', 'Electrificare', 'Viteza maximă (km/h)', 'Restricții de viteză (km afectați: viteza)', 'Clasa TUI', 'K'].filter(Boolean);
   let h = `<table class="t"><thead><tr>${H.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>`;
   for (const r of rows) {
     if (r.type === 'op') {
       const p = r.p; const pass = train && (p.opr === -1 || p.opr === -2);
-      h += `<tr class="op"><td class="n">${nf(p.km - points[0].km, 1)}</td><td>${esc(r.nd[0])}${pass ? ' <span class="note">(trecere)</span>' : ''}</td>${train ? `<td class="n">${pass ? '' : hm(p.sos)}</td><td class="n">${hm(p.pl ?? (pass ? null : null))}</td>` : ''}<td></td><td></td><td></td><td></td><td class="${r.rn.length ? 'r' : ''}">${r.rn.length ? r.rn.length + ' în stație (' + Math.min(...r.rn.map(x => x[5] || 999)) + ')' : ''}</td><td></td><td></td></tr>`;
+      h += `<tr class="op"><td class="n">${nf(p.km - points[0].km, 1)}</td><td>${esc(r.nd[0])}${pass ? ' <span class="note">(trecere)</span>' : ''}</td>${train ? `<td class="n">${pass ? '' : hm(p.sos)}</td><td class="n">${hm(p.pl ?? (pass ? null : null))}</td>` : ''}<td></td><td></td><td></td><td></td><td class="${r.rn.length ? 'r' : ''}" style="white-space:normal;min-width:190px">${r.rn.length ? `${r.rn.length} în stație, minim ${Math.min(...r.rn.map(x => x[5] || 999))} km/h` : ''}</td><td></td><td></td></tr>`;
     } else {
       const e = r.e;
-      h += `<tr><td class="n">${nf(r.a.km - points[0].km, 1)}–${nf(r.b.km - points[0].km, 1)}</td><td class="note">↓ ${e ? nf(e[2], 1) + ' km' : ''}</td>${train ? '<td></td><td></td>' : ''}<td>${esc(e?.[7] || '')}</td><td>${e?.[10] === 'D' ? 'dublă' : e?.[10] === 'S' ? 'simplă' : ''}</td><td>${e?.[11] === 'DA' ? '25 kV 50 Hz' : e?.[11] === 'NU' ? 'neelectrificată' : ''}</td><td class="n">${r.v ?? ''}</td><td class="${r.re.length ? 'r' : ''}">${r.re.length ? r.re.length + ' (' + Math.min(...r.re.map(x => x[5] || 999)) + ')' : ''}</td><td>${esc(e?.[16] || '')}</td><td>${e?.[15] ? `<b style="color:${KC[e[15]]}">${e[15]}</b>` : ''}</td></tr>`;
+      h += `<tr><td class="n">${nf(r.a.km - points[0].km, 1)}–${nf(r.b.km - points[0].km, 1)}</td><td class="note">↓ ${e ? nf(e[2], 1) + ' km' : ''}</td>${train ? '<td></td><td></td>' : ''}<td>${esc(e?.[7] || '')}</td><td>${e?.[10] === 'D' ? 'dublă' : e?.[10] === 'S' ? 'simplă' : ''}</td><td>${e?.[11] === 'DA' ? '25 kV 50 Hz' : e?.[11] === 'NU' ? 'neelectrificată' : ''}</td><td class="n">${r.v ?? ''}</td><td class="${r.re.length ? 'r' : ''}" style="white-space:normal;min-width:190px">${cap(r.re.map(x => `km ${esc(String(x[4] || '').trim().replace(/\s+/g, ' – '))}: ${x[5] ?? ''} km/h${x[6] ? ' (' + nf(x[6], 1) + ' km)' : ''}`))}</td><td>${esc(e?.[16] || '')}</td><td>${e?.[15] ? `<b style="color:${KC[e[15]]}">${e[15]}</b>` : ''}</td></tr>`;
     }
   }
   $('reg').innerHTML = h + '</tbody></table>';
